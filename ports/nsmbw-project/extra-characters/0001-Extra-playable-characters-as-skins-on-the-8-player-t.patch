@@ -1,0 +1,777 @@
+From 332982c8a272852733cadafe046961c6324e67c7 Mon Sep 17 00:00:00 2001
+From: Jaiden Goodwin <jaiden56@Jaidens-Air.lan>
+Date: Thu, 3 Dec 2026 16:38:22 -0500
+Subject: [PATCH 01/20] Extra playable characters as skins on the 8 player
+ types
+
+Sonic, Shadow, Rayman, Wario, Waluigi, Rosalina, Daisy, Toadsworth and Toadella
+appear as character-select entries 9-17. Picking one gives the player a free
+PLAYER_TYPE_e (the carrier) and sets that type's skin, so lives, the HUD and save
+data keep using the 8 types. The skin is saved as "skin" in the JSON save.
+Model archives (Object/Ex*.arc) come from the fan character packs and are not
+committed.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ assets/CMakeLists.txt                         | 11 +++
+ .../d_bases/d_a_wm/d_a_wm_2DPlayer.cpp        |  8 ++
+ .../wiimj2d/d_bases/d_a_wm/d_a_wm_2DPlayer.h  |  3 +
+ .../d_bases/d_a_wm/d_a_wm_player_static.cpp   |  7 ++
+ .../d_layouts/d_CharacterChangeSelectBase.cpp | 96 +++++++++++++++++--
+ .../d_layouts/d_CharacterChangeSelectBase.h   | 17 +++-
+ .../d_bases/d_scenes/d_s_GameSetup.cpp        |  5 +-
+ source/wiimj2d/d_bases/d_scenes/d_s_crsin.cpp | 11 +++
+ source/wiimj2d/d_static/CMakeLists.txt        |  2 +
+ .../d_a_player/d_a_player_manager.cpp         | 23 ++++-
+ .../d_static/d_managers/d_save_manager.cpp    |  3 +
+ source/wiimj2d/d_static/d_mj2d/d_mj2d_game.h  |  5 +
+ .../d_static/d_mj2d/d_mj2d_json_handler.cpp   |  6 +-
+ .../d_static/d_player_model/d_extra_chara.cpp | 93 ++++++++++++++++++
+ .../d_static/d_player_model/d_extra_chara.h   | 69 +++++++++++++
+ .../d_player_model/d_player_model_manager.cpp | 42 +++++++-
+ .../d_player_model/d_player_model_manager.h   | 15 +++
+ 17 files changed, 404 insertions(+), 12 deletions(-)
+ create mode 100644 source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
+ create mode 100644 source/wiimj2d/d_static/d_player_model/d_extra_chara.h
+
+diff --git a/assets/CMakeLists.txt b/assets/CMakeLists.txt
+index b4c58d5..cc276b9 100644
+--- a/assets/CMakeLists.txt
++++ b/assets/CMakeLists.txt
+@@ -107,6 +107,17 @@ set(DVD_FILES
+     Object/Y_TexPurple.arc/g3d/model.brres
+     Object/Y_TexCrimson.arc/g3d/model.brres
+ 
++# NSMBWRecomp: extra characters
++    Object/ExSonic.arc/g3d/model.brres
++    Object/ExShadow.arc/g3d/model.brres
++    Object/ExRayman.arc/g3d/model.brres
++    Object/ExWarioWaluigi.arc/g3d/model.brres
++    Object/ExWWAnm.arc/g3d/model.brres
++    Object/ExRosaDaisy.arc/g3d/model.brres
++    Object/ExRDAnm.arc/g3d/model.brres
++    Object/ExToadsworth.arc/g3d/model.brres
++    Object/ExToadella.arc/g3d/model.brres
++
+     Sound/BANK_SE_VOC_COURSE_KC.brbnk
+     Sound/GROUP_SE_VOC_COURSE_KC.brwar
+ 
+diff --git a/source/wiimj2d/d_bases/d_a_wm/d_a_wm_2DPlayer.cpp b/source/wiimj2d/d_bases/d_a_wm/d_a_wm_2DPlayer.cpp
+index be3db4c..6bcc49a 100644
+--- a/source/wiimj2d/d_bases/d_a_wm/d_a_wm_2DPlayer.cpp
++++ b/source/wiimj2d/d_bases/d_a_wm/d_a_wm_2DPlayer.cpp
+@@ -31,5 +31,13 @@ void da2DPlayer_c::loadPlayer() {
+     mModelMng->mModel->setAnm(0, 1.2, 10.0, 0.0);
+ }
+ 
++void da2DPlayer_c::reloadModel() {
++    if (mModelMng != nullptr) {
++        delete mModelMng;
++        mModelMng = nullptr;
++    }
++    loadPlayer();
++}
++
+ [[nsmbw(0x808C6EE0)]]
+ void da2DPlayer_c::FUN_808C6EE0(int);
+diff --git a/source/wiimj2d/d_bases/d_a_wm/d_a_wm_2DPlayer.h b/source/wiimj2d/d_bases/d_a_wm/d_a_wm_2DPlayer.h
+index 6700bc9..3e1aaeb 100644
+--- a/source/wiimj2d/d_bases/d_a_wm/d_a_wm_2DPlayer.h
++++ b/source/wiimj2d/d_bases/d_a_wm/d_a_wm_2DPlayer.h
+@@ -20,6 +20,9 @@ public:
+     /* 0x808C5990 */
+     void loadPlayer();
+ 
++    // NSMBWRecomp: rebuild the model after the player type's skin changed (d_extra_chara.h)
++    void reloadModel();
++
+     /* 0x808C6EE0 */
+     void FUN_808C6EE0(int);
+ 
+diff --git a/source/wiimj2d/d_bases/d_a_wm/d_a_wm_player_static.cpp b/source/wiimj2d/d_bases/d_a_wm/d_a_wm_player_static.cpp
+index 0c8bf28..603cba5 100644
+--- a/source/wiimj2d/d_bases/d_a_wm/d_a_wm_player_static.cpp
++++ b/source/wiimj2d/d_bases/d_a_wm/d_a_wm_player_static.cpp
+@@ -4,6 +4,8 @@
+ 
+ #include "d_a_wm_player.h"
+ 
++#include "d_extra_chara.h"
++
+ #include "c_lib.h"
+ #include "d_a_player_manager.h"
+ #include "d_a_wm_Map.h"
+@@ -42,6 +44,11 @@ const char* daWmPlayer_c::getSkeletonRoot(
+         return "yoshi_all_root";
+ 
+     default:
++        // NSMBWRecomp: extra characters use their rig's skeleton
++        if (const dExtraChara::Info_s* info =
++                dExtraChara::getInfo(dExtraChara::getCharaFromModelType(character))) {
++            return getSkeletonRoot(info->mBaseModel);
++        }
+         return nullptr;
+     }
+ }
+diff --git a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.cpp b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.cpp
+index 21bd50a..820e6c9 100644
+--- a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.cpp
++++ b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.cpp
+@@ -11,6 +11,7 @@
+ #include "d_CharacterChangeSelectContents.h"
+ #include "d_a_player_manager.h"
+ #include "d_a_wm_2DPlayer.h"
++#include "d_extra_chara.h"
+ #include "d_game_key.h"
+ #include "d_game_key_core.h"
+ #include "d_mj2d_game.h"
+@@ -94,13 +95,82 @@ bool dCharacterChangeSelectBase_c::updateRemocon() {
+ PLAYER_TYPE_e dCharacterChangeSelectBase_c::getCharacterFromBase(
+     int baseIndex
+ ) {
+-    return dMj2dGame_c::scDefaultPlayerTypes[4 - baseIndex];
++    int index = 4 - baseIndex;
++    if (index >= 0 && index < CHARACTER_COUNT) {
++        return dMj2dGame_c::scDefaultPlayerTypes[index];
++    }
++
++    // NSMBWRecomp: an extra character is whichever type carries it
++    PLAYER_TYPE_e carrier =
++        dExtraChara::findCarrier(static_cast<EXTRA_CHARA_e>(getExtraFromBase(baseIndex)));
++    return carrier != PLAYER_TYPE_e::COUNT ? carrier : PLAYER_TYPE_e::MARIO;
++}
++
++int dCharacterChangeSelectBase_c::getExtraFromBase(
++    int baseIndex
++) {
++    int index = 4 - baseIndex - CHARACTER_COUNT + 1;
++    if (index < 1 || index > EXTRA_CHARA_COUNT) {
++        return 0;
++    }
++    return index;
++}
++
++bool dCharacterChangeSelectBase_c::isBaseLocked(
++    int baseIndex
++) {
++    int extra = getExtraFromBase(baseIndex);
++    if (extra == 0) {
++        return isCharacterLocked(getCharacterFromBase(baseIndex));
++    }
++
++    PLAYER_TYPE_e carrier = dExtraChara::findCarrier(static_cast<EXTRA_CHARA_e>(extra));
++    return carrier != PLAYER_TYPE_e::COUNT && isCharacterLocked(carrier);
++}
++
++PLAYER_TYPE_e dCharacterChangeSelectBase_c::pickCarrier(
++    int extra
++) {
++    // 1. The type already carrying this character, if nobody else has it
++    PLAYER_TYPE_e carrier = dExtraChara::findCarrier(static_cast<EXTRA_CHARA_e>(extra));
++    if (carrier != PLAYER_TYPE_e::COUNT && !isCharacterLocked(carrier)) {
++        return carrier;
++    }
++
++    // 2. A free, unskinned type, from the end of the list so the first characters stay free.
++    //    Not this player's current type, so a change of character also changes the type and the
++    //    world map rebuilds the model.
++    PLAYER_TYPE_e current = mPlayerNo >= 0 ? daPyMng_c::mPlayerType[mPlayerNo] : PLAYER_TYPE_e::COUNT;
++    for (int i = CHARACTER_COUNT - 1; i >= 0; i--) {
++        PLAYER_TYPE_e type = dMj2dGame_c::scDefaultPlayerTypes[i];
++        if (type != current && !isCharacterLocked(type) &&
++            dExtraChara::getSkin(type) == EXTRA_CHARA_e::NONE) {
++            return type;
++        }
++    }
++
++    // 3. Any type nobody else has
++    if (current != PLAYER_TYPE_e::COUNT && !isCharacterLocked(current)) {
++        return current;
++    }
++    for (int i = CHARACTER_COUNT - 1; i >= 0; i--) {
++        PLAYER_TYPE_e type = dMj2dGame_c::scDefaultPlayerTypes[i];
++        if (!isCharacterLocked(type)) {
++            return type;
++        }
++    }
++    return PLAYER_TYPE_e::MARIO;
+ }
+ 
+ int dCharacterChangeSelectBase_c::getBaseFromCharacter(
+     PLAYER_TYPE_e chara
+ ) {
+-    for (std::size_t i = 0; i < CHARACTER_LIST_COUNT; i++) {
++    // NSMBWRecomp: a type carrying an extra character selects that character's entry
++    if (EXTRA_CHARA_e skin = dExtraChara::getSkin(chara); skin != EXTRA_CHARA_e::NONE) {
++        return 4 - (CHARACTER_COUNT - 1 + static_cast<int>(skin));
++    }
++
++    for (std::size_t i = 0; i < CHARACTER_COUNT; i++) {
+         if (dMj2dGame_c::scDefaultPlayerTypes[i] == chara) {
+             return 4 - static_cast<int>(i);
+         }
+@@ -189,7 +259,7 @@ void dCharacterChangeSelectBase_c::calcContentsIcon(
+ ) {
+     Icon_e iconIndex = ICON_FROM_BASE[4 - baseIndex];
+ 
+-    if (isCharacterLocked(getCharacterFromBase(baseIndex))) {
++    if (isBaseLocked(baseIndex)) {
+         iconIndex = ICON_LOCKED_FROM_BASE[4 - baseIndex];
+     }
+ 
+@@ -202,7 +272,20 @@ void dCharacterChangeSelectBase_c::calcContentsIcon(
+ 
+ [[nsmbw(0x8076FE40)]]
+ void dCharacterChangeSelectBase_c::initDecidedCharacter() {
+-    mDecidedCharacter = getCharacterFromBase(mOption);
++    // NSMBWRecomp: an extra character is played on a free carrier type with that type's skin set;
++    // one of the 8 characters clears its type's skin. The type's 2D model is rebuilt on a change.
++    int           extra = getExtraFromBase(mOption);
++    PLAYER_TYPE_e type  = extra != 0 ? pickCarrier(extra) : getCharacterFromBase(mOption);
++    EXTRA_CHARA_e skin  = static_cast<EXTRA_CHARA_e>(extra);
++
++    if (dExtraChara::getSkin(type) != skin) {
++        dExtraChara::setSkin(type, skin);
++        if (da2DPlayer_c* player = mp2DPlayer[type]) {
++            player->reloadModel();
++        }
++    }
++
++    mDecidedCharacter = type;
+ }
+ 
+ [[nsmbw(0x8076FE60)]]
+@@ -363,7 +446,7 @@ void dCharacterChangeSelectBase_c::executeState_SelectWait() {
+ 
+     const sFStateID_c<dCharacterChangeSelectBase_c>* state = nullptr;
+     if (core->checkMenuConfirm()) {
+-        if (isCharacterLocked(dMj2dGame_c::scDefaultPlayerTypes[4 - mOption])) {
++        if (isBaseLocked(mOption)) {
+             return;
+         }
+ 
+@@ -514,7 +597,8 @@ void dCharacterChangeSelectBase_c::initializeState_ExitAnimeEndForPlayerOnStageW
+ 
+ [[nsmbw(0x80771090)]]
+ void dCharacterChangeSelectBase_c::initializeState_PlayerOnStageWait() {
+-    std::size_t   index  = static_cast<std::size_t>(mDecidedCharacter);
++    // NSMBWRecomp: the join voice of the character's look-alike (extra characters)
++    std::size_t   index  = static_cast<std::size_t>(daPyMng_c::getPlayerColorType(mDecidedCharacter));
+     da2DPlayer_c* player = mp2DPlayer[mDecidedCharacter];
+ 
+     u16           sound  = (u16[][2]) {
+diff --git a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.h b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.h
+index 098fdc5..f5953ec 100644
+--- a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.h
++++ b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.h
+@@ -24,7 +24,8 @@ public:
+     // Constants and Types
+     // ^^^^^^
+ 
+-#define CHARACTER_LIST_COUNT 8
++// NSMBWRecomp: 8 characters + the extra characters (d_extra_chara.h)
++#define CHARACTER_LIST_COUNT 17
+ 
+     enum class Icon_e {
+         // Reserved
+@@ -52,6 +53,10 @@ public:
+         Icon_e::ICON_MARIO,       Icon_e::ICON_LUIGI,      Icon_e::ICON_YELLOW_TOAD,
+         Icon_e::ICON_BLUE_TOAD,   Icon_e::ICON_TOADETTE,   Icon_e::ICON_PURPLE_TOADETTE,
+         Icon_e::ICON_ORANGE_TOAD, Icon_e::ICON_BLACK_TOAD,
++        // NSMBWRecomp: extra characters use their look-alike's icon
++        Icon_e::ICON_MARIO,       Icon_e::ICON_MARIO,      Icon_e::ICON_MARIO,
++        Icon_e::ICON_YELLOW_TOAD, Icon_e::ICON_BLUE_TOAD,  Icon_e::ICON_BLUE_TOAD,
++        Icon_e::ICON_YELLOW_TOAD, Icon_e::ICON_BLACK_TOAD, Icon_e::ICON_PURPLE_TOADETTE,
+     };
+ 
+     static constexpr Icon_e ICON_LOCKED_FROM_BASE[] = {
+@@ -59,6 +64,11 @@ public:
+         Icon_e::ICON_YELLOW_TOAD_LOCKED, Icon_e::ICON_BLUE_TOAD_LOCKED,
+         Icon_e::ICON_TOADETTE_LOCKED,    Icon_e::ICON_PURPLE_TOADETTE_LOCKED,
+         Icon_e::ICON_ORANGE_TOAD_LOCKED, Icon_e::ICON_BLACK_TOAD_LOCKED,
++        Icon_e::ICON_MARIO_LOCKED,       Icon_e::ICON_MARIO_LOCKED,
++        Icon_e::ICON_MARIO_LOCKED,       Icon_e::ICON_YELLOW_TOAD_LOCKED,
++        Icon_e::ICON_BLUE_TOAD_LOCKED,   Icon_e::ICON_BLUE_TOAD_LOCKED,
++        Icon_e::ICON_YELLOW_TOAD_LOCKED, Icon_e::ICON_BLACK_TOAD_LOCKED,
++        Icon_e::ICON_PURPLE_TOADETTE_LOCKED,
+     };
+ 
+ public:
+@@ -153,6 +163,11 @@ public:
+     // ^^^^^^
+ 
+     static PLAYER_TYPE_e getCharacterFromBase(int baseIndex);
++
++    // NSMBWRecomp: extra characters (list entries 8 and up)
++    static int  getExtraFromBase(int baseIndex); // EXTRA_CHARA_e, 0 for the 8 characters
++    bool        isBaseLocked(int baseIndex);
++    PLAYER_TYPE_e pickCarrier(int extra);
+     static int getBaseFromCharacter(PLAYER_TYPE_e chara);
+     static PLAYER_TYPE_e getCharacterFromIcon(Icon_e icon);
+     static bool isLockedIcon(Icon_e icon);
+diff --git a/source/wiimj2d/d_bases/d_scenes/d_s_GameSetup.cpp b/source/wiimj2d/d_bases/d_scenes/d_s_GameSetup.cpp
+index ef26b7d..1fd1016 100644
+--- a/source/wiimj2d/d_bases/d_scenes/d_s_GameSetup.cpp
++++ b/source/wiimj2d/d_bases/d_scenes/d_s_GameSetup.cpp
+@@ -2,6 +2,7 @@
+ // NSMBW d_bases.text: 0x80917960 - 0x8091A2F0
+ 
+ #include "d_s_GameSetup.h"
++#include "d_extra_chara.h"
+ 
+ #include "SndSceneMgr.h"
+ #include "d_CharacterChangeIndicator.h"
+@@ -78,7 +79,8 @@ bool dScGameSetup_c::Phase_Create2DPlayer() {
+     }
+     mpNumPyChg->mp2DPlayer[static_cast<PLAYER_TYPE_e>(mPlayerCreateIdx)] = player;
+ 
+-    if (++mPlayerCreateIdx < CHARACTER_LIST_COUNT) {
++    // One 2D player per player type; extra characters reuse their carrier type's (NSMBWRecomp)
++    if (++mPlayerCreateIdx < CHARACTER_COUNT) {
+         return false;
+     }
+ 
+@@ -115,6 +117,7 @@ void dScGameSetup_c::executeState_FileSelect() {
+         for (int& rest : daPyMng_c::mRest) {
+             rest = daPyMng_c::START_REST;
+         }
++        dExtraChara::clearSkins(); // NSMBWRecomp
+         daPyMng_c::checkBonusNoCap();
+         if (choice == 3) {
+             dInfo_c::mGameFlag &= ~dInfo_c::GameFlag_e::COIN_BATTLE;
+diff --git a/source/wiimj2d/d_bases/d_scenes/d_s_crsin.cpp b/source/wiimj2d/d_bases/d_scenes/d_s_crsin.cpp
+index bfcc19e..4b89d23 100644
+--- a/source/wiimj2d/d_bases/d_scenes/d_s_crsin.cpp
++++ b/source/wiimj2d/d_bases/d_scenes/d_s_crsin.cpp
+@@ -3,6 +3,7 @@
+ 
+ #include "d_s_crsin.h"
+ 
++
+ #include "c_random.h"
+ #include "d_WarningManager.h"
+ #include "d_a_player_manager.h"
+@@ -62,6 +63,16 @@ int dScCrsin_c::loadDefaultObjectResPhase() {
+         "obj_chikuwa_block",
+         "lift_rakka_ashiba",
+         "Mask",
++        // NSMBWRecomp: extra characters (keep in sync with dExtraChara::s_resNames)
++        "ExSonic",
++        "ExShadow",
++        "ExRayman",
++        "ExWarioWaluigi",
++        "ExWWAnm",
++        "ExRosaDaisy",
++        "ExRDAnm",
++        "ExToadsworth",
++        "ExToadella",
+     };
+ 
+     dResMng_c::m_instance->setRes(
+diff --git a/source/wiimj2d/d_static/CMakeLists.txt b/source/wiimj2d/d_static/CMakeLists.txt
+index 606f192..acc177c 100644
+--- a/source/wiimj2d/d_static/CMakeLists.txt
++++ b/source/wiimj2d/d_static/CMakeLists.txt
+@@ -297,6 +297,8 @@ target_sources(project PRIVATE
+   # d_kinoko_lift_draw.cpp
+ # nsmbw-project
+     d_player_model/d_kinopico_model.cpp
++# NSMBWRecomp
++    d_player_model/d_extra_chara.cpp
+ # NSMBW          .text:  0x800BCBD0 - 0x800BD7F0
+     d_player_model/d_kinopio_model.cpp
+ # NSMBW          .text:  0x800BD7F0 - 0x800C0060
+diff --git a/source/wiimj2d/d_static/d_a_player/d_a_player_manager.cpp b/source/wiimj2d/d_static/d_a_player/d_a_player_manager.cpp
+index cdf7ded..62f38ec 100644
+--- a/source/wiimj2d/d_static/d_a_player/d_a_player_manager.cpp
++++ b/source/wiimj2d/d_static/d_a_player/d_a_player_manager.cpp
+@@ -3,6 +3,8 @@
+ 
+ #include "d_a_player_manager.h"
+ 
++#include "d_extra_chara.h"
++
+ #include "SndID.h"
+ #include "SndSceneMgr.h"
+ #include "d_a_player.h"
+@@ -548,12 +550,24 @@ daPlBase_c* daPyMng_c::getCtrlPlayer(int plrNo);
+ PLAYER_TYPE_e daPyMng_c::getModelPlayerType(
+     dPyMdlMng_c::ModelType_e modelType
+ ) {
+-    return cEnumArray_c<PLAYER_TYPE_e, dPyMdlMng_c::ModelType_e>{
++    // NSMBWRecomp: an extra character looks like its icon type
++    if (const dExtraChara::Info_s* info =
++            dExtraChara::getInfo(dExtraChara::getCharaFromModelType(modelType))) {
++        return info->mIconType;
++    }
++
++    if (modelType < dPyMdlMng_c::ModelType_e::MODEL_MARIO ||
++        modelType >= dPyMdlMng_c::ModelType_e::MODEL_EXTRA_FIRST) {
++        return PLAYER_TYPE_e::MARIO;
++    }
++
++    static constexpr PLAYER_TYPE_e l_table[] = {
+         PLAYER_TYPE_e::MARIO,       PLAYER_TYPE_e::LUIGI,           PLAYER_TYPE_e::BLUE_TOAD,
+         PLAYER_TYPE_e::YELLOW_TOAD, PLAYER_TYPE_e::BLUE_TOAD,       PLAYER_TYPE_e::LUIGI,
+         PLAYER_TYPE_e::TOADETTE,    PLAYER_TYPE_e::PURPLE_TOADETTE, PLAYER_TYPE_e::BLACK_TOAD,
+         PLAYER_TYPE_e::ORANGE_TOAD,
+-    }[modelType];
++    };
++    return l_table[static_cast<int>(modelType)];
+ }
+ 
+ dPyMdlMng_c::ModelType_e daPyMng_c::getPlayerTypeModelType(
+@@ -563,6 +577,11 @@ dPyMdlMng_c::ModelType_e daPyMng_c::getPlayerTypeModelType(
+         return dPyMdlMng_c::ModelType_e::MODEL_TOAD_RED;
+     }
+ 
++    // NSMBWRecomp: a player type carrying an extra character draws that character
++    if (EXTRA_CHARA_e skin = dExtraChara::getSkin(playerType); skin != EXTRA_CHARA_e::NONE) {
++        return dExtraChara::getModelType(skin);
++    }
++
+     return cEnumArray_c<dPyMdlMng_c::ModelType_e, PLAYER_TYPE_e>{
+         dPyMdlMng_c::ModelType_e::MODEL_MARIO,
+         dPyMdlMng_c::ModelType_e::MODEL_LUIGI,
+diff --git a/source/wiimj2d/d_static/d_managers/d_save_manager.cpp b/source/wiimj2d/d_static/d_managers/d_save_manager.cpp
+index 0a9998f..8438ad1 100644
+--- a/source/wiimj2d/d_static/d_managers/d_save_manager.cpp
++++ b/source/wiimj2d/d_static/d_managers/d_save_manager.cpp
+@@ -2,6 +2,7 @@
+ // NSMBW .text: 0x800E0270 - 0x800E1AA0
+ 
+ #include "d_save_manager.h"
++#include "d_extra_chara.h"
+ 
+ #include "d_a_player_manager.h"
+ #include "d_game_common.h"
+@@ -150,6 +151,7 @@ void dSaveMng_c::prepareSave() {
+         game->setRest(static_cast<int>(type), daPyMng_c::mRest[type]);
+         game->setCreateItem(static_cast<int>(type), daPyMng_c::mCreateItem[type]);
+         game->setCoin(static_cast<int>(type), daPyMng_c::mCoin[type]);
++        game->mPlayerSkin[ply] = static_cast<u8>(dExtraChara::getSkin(type));
+     }
+ 
+     dInfo_c* info = dInfo_c::m_instance;
+@@ -191,6 +193,7 @@ void dSaveMng_c::initLoadGame(
+         daPyMng_c::mRest[type]                                      = game->getRest(i);
+         daPyMng_c::mCreateItem[type]                                = game->getCreateItem(i);
+         daPyMng_c::mCoin[type]                                      = game->getCoin(i);
++        dExtraChara::setSkin(type, static_cast<EXTRA_CHARA_e>(game->mPlayerSkin[i]));
+     }
+ 
+     dInfo_c* info = dInfo_c::m_instance;
+diff --git a/source/wiimj2d/d_static/d_mj2d/d_mj2d_game.h b/source/wiimj2d/d_static/d_mj2d/d_mj2d_game.h
+index 7cf5c66..c1fc3f2 100644
+--- a/source/wiimj2d/d_static/d_mj2d/d_mj2d_game.h
++++ b/source/wiimj2d/d_static/d_mj2d/d_mj2d_game.h
+@@ -964,6 +964,11 @@ private:
+      */
+     s32 mPipeRandomizerSeed;
+ 
++    /**
++     * NSMBWRecomp: the extra character (EXTRA_CHARA_e, 0 = none) each player type carries.
++     */
++    u8 mPlayerSkin[PLAYER_COUNT];
++
+     /**
+      * Ensures space for the CRC32 checksum.
+      */
+diff --git a/source/wiimj2d/d_static/d_mj2d/d_mj2d_json_handler.cpp b/source/wiimj2d/d_static/d_mj2d/d_mj2d_json_handler.cpp
+index 0fe2ed1..7f68292 100644
+--- a/source/wiimj2d/d_static/d_mj2d/d_mj2d_json_handler.cpp
++++ b/source/wiimj2d/d_static/d_mj2d/d_mj2d_json_handler.cpp
+@@ -941,6 +941,9 @@ bool dMj2dJsonHandler_c::key(
+         case strHash("powerup"):
+             mpValue = &game.mPlayerPowerup[index];
+             break;
++        case strHash("skin"): // NSMBWRecomp: extra character
++            mpValue = &game.mPlayerSkin[index];
++            break;
+         case strHash("player"):
+             mValueCount = 1;
+             mpValue     = &game.mPlayerCharacter[0];
+@@ -1503,7 +1506,8 @@ bool dMj2dJsonHandler_c::marshalPlayerData(
+             (!(equip & STAR_POWER) || w.string("star_power"))
+         ) && w.endArray() &&
+         w.field("powerup",   encode(static_cast<PLAYER_MODE_e>(g.mPlayerPowerup[index]))) &&
+-        w.field("player", player_number)
++        w.field("player", player_number) &&
++        (g.mPlayerSkin[index] == 0 || w.field("skin", g.mPlayerSkin[index]))
+     ) && w.endObject();
+     // clang-format on
+ }
+diff --git a/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp b/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
+new file mode 100644
+index 0000000..ec0109f
+--- /dev/null
++++ b/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
+@@ -0,0 +1,93 @@
++// d_extra_chara.cpp
++// NSMBW: --- (NSMBWRecomp addition: extra playable characters, see d_extra_chara.h)
++
++#include "d_extra_chara.h"
++
++namespace dExtraChara {
++
++using MT = dPyMdlMng_c::ModelType_e;
++using PT = PLAYER_TYPE_e;
++
++static const Info_s s_info[EXTRA_CHARA_COUNT] = {
++    // name        resource          animations     rig              base model             icon
++    {"Sonic",      "ExSonic",        nullptr,       Rig_e::MARIO,    MT::MODEL_MARIO,       PT::MARIO},
++    {"Shadow",     "ExShadow",       nullptr,       Rig_e::MARIO,    MT::MODEL_MARIO,       PT::MARIO},
++    {"Rayman",     "ExRayman",       nullptr,       Rig_e::MARIO,    MT::MODEL_MARIO,       PT::MARIO},
++    {"Wario",      "ExWarioWaluigi", "ExWWAnm",     Rig_e::KINOPIO,  MT::MODEL_TOAD_YELLOW, PT::YELLOW_TOAD},
++    {"Waluigi",    "ExWarioWaluigi", "ExWWAnm",     Rig_e::KINOPIO,  MT::MODEL_TOAD_BLUE,   PT::BLUE_TOAD},
++    {"Rosalina",   "ExRosaDaisy",    "ExRDAnm",     Rig_e::KINOPIO,  MT::MODEL_TOAD_BLUE,   PT::BLUE_TOAD},
++    {"Daisy",      "ExRosaDaisy",    "ExRDAnm",     Rig_e::KINOPIO,  MT::MODEL_TOAD_YELLOW, PT::YELLOW_TOAD},
++    {"Toadsworth", "ExToadsworth",   nullptr,       Rig_e::KINOPIO,  MT::MODEL_TOAD_BLACK,  PT::BLACK_TOAD},
++    {"Toadella",   "ExToadella",     nullptr,       Rig_e::KINOPICO, MT::MODEL_TOADETTE_PURPLE, PT::PURPLE_TOADETTE},
++};
++
++const char* const s_resNames[] = {
++    "ExSonic", "ExShadow", "ExRayman", "ExWarioWaluigi", "ExWWAnm",
++    "ExRosaDaisy", "ExRDAnm", "ExToadsworth", "ExToadella",
++};
++const int s_resNameCount = sizeof(s_resNames) / sizeof(s_resNames[0]);
++
++static EXTRA_CHARA_e s_skin[CHARACTER_COUNT] = {};
++
++const Info_s* getInfo(EXTRA_CHARA_e chara) {
++    int index = static_cast<int>(chara) - 1;
++    if (index < 0 || index >= EXTRA_CHARA_COUNT) {
++        return nullptr;
++    }
++    return &s_info[index];
++}
++
++dPyMdlMng_c::ModelType_e getModelType(EXTRA_CHARA_e chara) {
++    int index = static_cast<int>(chara) - 1;
++    if (index < 0 || index >= EXTRA_CHARA_COUNT) {
++        return MT::MODEL_NONE;
++    }
++    return static_cast<MT>(static_cast<int>(MT::MODEL_EXTRA_FIRST) + index);
++}
++
++EXTRA_CHARA_e getCharaFromModelType(dPyMdlMng_c::ModelType_e model) {
++    int index = static_cast<int>(model) - static_cast<int>(MT::MODEL_EXTRA_FIRST);
++    if (index < 0 || index >= EXTRA_CHARA_COUNT) {
++        return EXTRA_CHARA_e::NONE;
++    }
++    return static_cast<EXTRA_CHARA_e>(index + 1);
++}
++
++EXTRA_CHARA_e getSkin(PLAYER_TYPE_e type) {
++    int index = static_cast<int>(type);
++    if (index < 0 || index >= CHARACTER_COUNT) {
++        return EXTRA_CHARA_e::NONE;
++    }
++    return s_skin[index];
++}
++
++void setSkin(PLAYER_TYPE_e type, EXTRA_CHARA_e chara) {
++    int index = static_cast<int>(type);
++    if (index < 0 || index >= CHARACTER_COUNT) {
++        return;
++    }
++    if (getInfo(chara) == nullptr) {
++        chara = EXTRA_CHARA_e::NONE;
++    }
++    s_skin[index] = chara;
++}
++
++void clearSkins() {
++    for (EXTRA_CHARA_e& skin : s_skin) {
++        skin = EXTRA_CHARA_e::NONE;
++    }
++}
++
++PLAYER_TYPE_e findCarrier(EXTRA_CHARA_e chara) {
++    if (chara == EXTRA_CHARA_e::NONE) {
++        return PT::COUNT;
++    }
++    for (int i = 0; i < CHARACTER_COUNT; i++) {
++        if (s_skin[i] == chara) {
++            return static_cast<PT>(i);
++        }
++    }
++    return PT::COUNT;
++}
++
++} // namespace dExtraChara
+diff --git a/source/wiimj2d/d_static/d_player_model/d_extra_chara.h b/source/wiimj2d/d_static/d_player_model/d_extra_chara.h
+new file mode 100644
+index 0000000..c620d53
+--- /dev/null
++++ b/source/wiimj2d/d_static/d_player_model/d_extra_chara.h
+@@ -0,0 +1,69 @@
++#pragma once
++
++// Extra playable characters (NSMBWRecomp addition).
++//
++// The game's bookkeeping (lives, coins, save data, HUD rows, the continue screen) is built around
++// the 8 PLAYER_TYPE_e values. Extra characters ride on top of that: a player who picks one is
++// given a free PLAYER_TYPE_e (the "carrier") and that type's skin is set to the extra character.
++// Everything that draws a model asks daPyMng_c::getPlayerTypeModelType(), which returns the skin's
++// model; everything that counts lives keeps using the carrier type. Icons use the skin's
++// look-alike type (Info_s::mIconType).
++
++#include "d_mj2d_game.h"
++#include "d_player_model_manager.h"
++
++enum class EXTRA_CHARA_e : u8 {
++    NONE = 0,
++    SONIC,
++    SHADOW,
++    RAYMAN,
++    WARIO,
++    WALUIGI,
++    ROSALINA,
++    DAISY,
++    TOADSWORTH,
++    TOADELLA,
++    COUNT,
++};
++
++#define EXTRA_CHARA_COUNT (static_cast<int>(EXTRA_CHARA_e::COUNT) - 1)
++
++namespace dExtraChara {
++
++enum class Rig_e : u8 {
++    MARIO,
++    KINOPIO,
++    KINOPICO,
++};
++
++struct Info_s {
++    const char*              mName;
++    const char*              mResName;
++    const char*              mAnmResName; // nullptr: the rig's own animations
++    Rig_e                    mRig;
++    dPyMdlMng_c::ModelType_e mBaseModel;  // colour/texture-frame base (also mCharaID)
++    PLAYER_TYPE_e            mIconType;   // icons and HUD colour
++};
++
++/// Info for an extra character (NONE and out-of-range return nullptr).
++const Info_s* getInfo(EXTRA_CHARA_e chara);
++
++/// The model type that draws an extra character.
++dPyMdlMng_c::ModelType_e getModelType(EXTRA_CHARA_e chara);
++
++/// The extra character a model type draws, or NONE.
++EXTRA_CHARA_e getCharaFromModelType(dPyMdlMng_c::ModelType_e model);
++
++/// The skin of each player type. NONE draws the type's own character.
++EXTRA_CHARA_e getSkin(PLAYER_TYPE_e type);
++void          setSkin(PLAYER_TYPE_e type, EXTRA_CHARA_e chara);
++void          clearSkins();
++
++/// The player type currently carrying an extra character, or COUNT.
++PLAYER_TYPE_e findCarrier(EXTRA_CHARA_e chara);
++
++/// The resource archives the extra characters need (Object/<name>.arc).
++extern const char* const s_resNames[];
++extern const int         s_resNameCount;
++
++} // namespace dExtraChara
+diff --git a/source/wiimj2d/d_static/d_player_model/d_player_model_manager.cpp b/source/wiimj2d/d_static/d_player_model/d_player_model_manager.cpp
+index 73c8b37..2ccf39b 100644
+--- a/source/wiimj2d/d_static/d_player_model/d_player_model_manager.cpp
++++ b/source/wiimj2d/d_static/d_player_model/d_player_model_manager.cpp
+@@ -3,6 +3,7 @@
+ 
+ #include "d_player_model_manager.h"
+ 
++#include "d_extra_chara.h"
+ #include "d_kinopico_model.h"
+ #include "d_kinopio_model.h"
+ #include "d_mario_model.h"
+@@ -44,11 +45,50 @@ void dPyMdlMng_c::construct(
+         break;
+ 
+     default:
+-        mModel = nullptr;
++        mModel = constructExtra(static_cast<ModelType_e>(index));
+         break;
+     }
+ }
+ 
++// NSMBWRecomp: an extra character is its rig's model class, built for its base model (so colour
++// and texture-frame logic keeps working), with the resource names swapped for its own archive.
++dPyMdlBase_c* dPyMdlMng_c::constructExtra(
++    ModelType_e modelType
++) {
++    EXTRA_CHARA_e               chara = dExtraChara::getCharaFromModelType(modelType);
++    const dExtraChara::Info_s* info  = dExtraChara::getInfo(chara);
++    if (info == nullptr) {
++        return nullptr;
++    }
++
++    u8            baseIndex = static_cast<u8>(info->mBaseModel);
++    dPlayerMdl_c* model     = nullptr;
++    switch (info->mRig) {
++    case dExtraChara::Rig_e::MARIO:
++        model = new (mHeap::g_gameHeaps[0], 4) dMarioMdl_c(baseIndex);
++        break;
++    case dExtraChara::Rig_e::KINOPIO:
++        model = new (mHeap::g_gameHeaps[0], 4) dKinopioMdl_c(baseIndex);
++        break;
++    case dExtraChara::Rig_e::KINOPICO:
++        model = new (mHeap::g_gameHeaps[0], 4) dKinopicoMdl_c(baseIndex);
++        break;
++    }
++    if (model == nullptr) {
++        return nullptr;
++    }
++
++    static dPlayerMdl_c::ModelData l_extraData[EXTRA_CHARA_COUNT];
++    dPlayerMdl_c::ModelData&       data = l_extraData[static_cast<int>(chara) - 1];
++    data                                = *model->mpModelData;
++    data.mResName                       = info->mResName;
++    if (info->mAnmResName != nullptr) {
++        data.mAnmResName = info->mAnmResName;
++    }
++    model->mpModelData = &data;
++    return model;
++}
++
+ [[nsmbw(0x800D6EE0)]]
+ void dPyMdlMng_c::create(u8 param1, u8 param2, SceneType_c sceneType);
+ 
+diff --git a/source/wiimj2d/d_static/d_player_model/d_player_model_manager.h b/source/wiimj2d/d_static/d_player_model/d_player_model_manager.h
+index 578c5bd..3b66fef 100644
+--- a/source/wiimj2d/d_static/d_player_model/d_player_model_manager.h
++++ b/source/wiimj2d/d_static/d_player_model/d_player_model_manager.h
+@@ -30,6 +30,18 @@ public:
+         MODEL_TOAD_BLACK      = 8,
+         MODEL_TOAD_ORANGE     = 9,
+ 
++        // NSMBWRecomp: extra characters (see d_extra_chara.h), in EXTRA_CHARA_e order
++        MODEL_EXTRA_FIRST     = 10,
++        MODEL_SONIC           = 10,
++        MODEL_SHADOW          = 11,
++        MODEL_RAYMAN          = 12,
++        MODEL_WARIO           = 13,
++        MODEL_WALUIGI         = 14,
++        MODEL_ROSALINA        = 15,
++        MODEL_DAISY           = 16,
++        MODEL_TOADSWORTH      = 17,
++        MODEL_TOADELLA        = 18,
++
+         COUNT,
+     };
+ 
+@@ -57,6 +69,9 @@ public:
+     /* 0x800D6E00 */
+     void construct(u8 index);
+ 
++    // NSMBWRecomp: builds an extra character's model (see d_extra_chara.h)
++    dPyMdlBase_c* constructExtra(ModelType_e modelType);
++
+     /* 0x800D6EE0 */
+     void create(u8 index, u8 playerMode, SceneType_c sceneType);
+ 
+-- 
+2.50.1 (Apple Git-155)
+

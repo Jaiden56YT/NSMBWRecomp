@@ -1,0 +1,88 @@
+From 541f3eb17ebb5ba8dcbe0ccb6d0c57836c21dc58 Mon Sep 17 00:00:00 2001
+From: Jaiden Goodwin <jaiden56@Jaidens-Air.lan>
+Date: Fri, 4 Dec 2026 01:52:27 -0500
+Subject: [PATCH 17/20] World map voices: resolve an extra character's base
+ model to its skin's voice
+
+The world map passes the model manager's character ID, which for an extra character is its
+base model (Rosalina: Yellow Toad). playPlyVoice now asks dExtraChara::getModelVoiceIndex, which
+finds the player in the game whose skin is drawn from that base model (unless the base character
+itself is playing too).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../wiimj2d/d_bases/d_wm/d_wm_seManager.cpp   |  2 +-
+ .../d_static/d_player_model/d_extra_chara.cpp | 28 +++++++++++++++++++
+ .../d_static/d_player_model/d_extra_chara.h   |  4 +++
+ 3 files changed, 33 insertions(+), 1 deletion(-)
+
+diff --git a/source/wiimj2d/d_bases/d_wm/d_wm_seManager.cpp b/source/wiimj2d/d_bases/d_wm/d_wm_seManager.cpp
+index 55bb56b..54d9f9b 100644
+--- a/source/wiimj2d/d_bases/d_wm/d_wm_seManager.cpp
++++ b/source/wiimj2d/d_bases/d_wm/d_wm_seManager.cpp
+@@ -812,7 +812,7 @@ void dWmSeManager_c::playPlyVoice(
+     playerSound->mSoundPlyMode           = getSoundPlyMode(playerMode);
+ 
+     // NSMBWRecomp: an extra character with a voice of its own
+-    int voiceIndex = dExtraChara::getCharaVoiceIndex(dExtraChara::getCharaFromModelType(player));
++    int voiceIndex = dExtraChara::getModelVoiceIndex(player);
+     if (voiceIndex >= 0) {
+         SndObjctPly::PLAYER_SOUND_INDEX_e prev = playerSound->mPlayerSndIndex;
+         playerSound->mPlayerSndIndex = static_cast<SndObjctPly::PLAYER_SOUND_INDEX_e>(voiceIndex);
+diff --git a/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp b/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
+index 20b95d1..48cc744 100644
+--- a/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
++++ b/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
+@@ -308,6 +308,34 @@ int getCharaVoiceIndex(EXTRA_CHARA_e chara) {
+     }
+ }
+ 
++int getModelVoiceIndex(dPyMdlMng_c::ModelType_e model) {
++    if (EXTRA_CHARA_e chara = getCharaFromModelType(model); chara != EXTRA_CHARA_e::NONE) {
++        return getCharaVoiceIndex(chara);
++    }
++
++    // Some callers (the world map) pass an extra character's base model: the player in the game
++    // whose skin is drawn from it, unless the base character itself is also playing.
++    int found = -1;
++    for (int i = 0; i < PLAYER_COUNT; i++) {
++        if (daPyMng_c::mPlayerEntry[i] == 0) {
++            continue;
++        }
++        PLAYER_TYPE_e type = daPyMng_c::mPlayerType[i];
++        EXTRA_CHARA_e skin = getSkin(type);
++        const Info_s* info = getInfo(skin);
++        if (info == nullptr) {
++            if (daPyMng_c::getPlayerTypeModelType(type) == model) {
++                return -1;
++            }
++            continue;
++        }
++        if (info->mBaseModel == model && found < 0) {
++            found = getCharaVoiceIndex(skin);
++        }
++    }
++    return found;
++}
++
+ int getVoiceIndex(PLAYER_TYPE_e type) {
+     int index = getCharaVoiceIndex(getSkin(type));
+     return index >= 0 ? index : daPyMng_c::getPlayerColorType(type);
+diff --git a/source/wiimj2d/d_static/d_player_model/d_extra_chara.h b/source/wiimj2d/d_static/d_player_model/d_extra_chara.h
+index e3c3c07..354e559 100644
+--- a/source/wiimj2d/d_static/d_player_model/d_extra_chara.h
++++ b/source/wiimj2d/d_static/d_player_model/d_extra_chara.h
+@@ -117,6 +117,10 @@ TPLPalette* getIcon(EXTRA_CHARA_e chara, bool portrait);
+ /// own, or -1 (it uses its look-alike's voice).
+ int getCharaVoiceIndex(EXTRA_CHARA_e chara);
+ 
++/// The voice set of the extra character drawn with a model (its extra model, or its base model
++/// when no player in the game is that base character itself), or -1.
++int getModelVoiceIndex(dPyMdlMng_c::ModelType_e model);
++
+ /// The voice set of a player type: its skin's own voice, or the type's.
+ int getVoiceIndex(PLAYER_TYPE_e type);
+ 
+-- 
+2.50.1 (Apple Git-155)
+

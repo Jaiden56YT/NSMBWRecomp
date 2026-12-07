@@ -1,0 +1,30 @@
+From d8c867a02ff881b4b2aad0a8c594c75930ea7d89 Mon Sep 17 00:00:00 2001
+From: Jaiden Goodwin <jaiden56@Jaidens-Air.lan>
+Date: Thu, 3 Dec 2026 22:26:39 -0500
+Subject: [PATCH 15/20] TexMap::ReplaceImage: PAL address 0x802B4DA0 (nsmbw
+ attributes are PAL)
+
+0x802B4C60 is its US address; as a PAL address it ported to another function, which wrote
+over the caller's stack (stack protector in setExtraPortrait and RestDispSetup).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ source/nw4r/lyt/TexMap.h | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/source/nw4r/lyt/TexMap.h b/source/nw4r/lyt/TexMap.h
+index c6a85e6..a910b8b 100644
+--- a/source/nw4r/lyt/TexMap.h
++++ b/source/nw4r/lyt/TexMap.h
+@@ -67,7 +67,7 @@ public:
+ 
+     void ReplaceImage(const TexMap&);
+     void ReplaceImage(const GXTexObj&);
+-    [[nsmbw(0x802B4C60)]]
++    [[nsmbw(0x802B4DA0)]] // PAL address (mkwcat ports it to US 0x802B4C60)
+     void ReplaceImage(TPLPalette*, u32);
+     void ReplaceImage(const TPLDescriptor*);
+ 
+-- 
+2.50.1 (Apple Git-155)
+

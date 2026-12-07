@@ -1,0 +1,606 @@
+From 5527909368075e8d865373d94cd887492bf9711d Mon Sep 17 00:00:00 2001
+From: Jaiden Goodwin <jaiden56@Jaidens-Air.lan>
+Date: Fri, 4 Dec 2026 00:17:53 -0500
+Subject: [PATCH 16/20] Rosalina and Daisy voices: banks of their own, like
+ Toadette's
+
+The Rosalina & Daisy pack overwrote the Blue Toad (KO) and Yellow Toad (KO2) voice waves in the
+sound archive. Each is cut into a standalone bank + wave archive (Sound/BANK_SE_VOC_COURSE_RS,
+_DS; not committed), loaded at boot. DvdSoundArchive takes several registered banks now (file
+IDs 1000+). Voice sets RS/DS play the Toad sequences under sound IDs 6000+/8000+, with the
+character's bank in place of the Toad's. Used in levels (the player actor's voice index), on the
+world map, for the item-menu star voice and for the character select join voice.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ assets/CMakeLists.txt                         |  4 +
+ source/nw4r/snd/DvdSoundArchive.cpp           | 32 +++++---
+ source/nw4r/snd/DvdSoundArchive.h             |  4 +
+ source/nw4r/snd/SoundArchiveFile.cpp          | 82 +++++++++++++++++--
+ .../d_layouts/d_CharacterChangeSelectBase.cpp | 14 ++++
+ .../wiimj2d/d_bases/d_layouts/d_StockItem.cpp |  9 ++
+ .../wiimj2d/d_bases/d_wm/d_wm_seManager.cpp   | 12 +++
+ .../wiimj2d/d_player/d_actors/d_a_player.cpp  |  2 +-
+ source/wiimj2d/d_project/d_project.cpp        |  1 +
+ .../d_static/d_player_model/d_extra_chara.cpp | 23 ++++++
+ .../d_static/d_player_model/d_extra_chara.h   |  7 ++
+ source/wiimj2d/sound/SndAudioMgr.cpp          | 54 ++++++++++++
+ source/wiimj2d/sound/SndAudioMgr.h            |  3 +
+ source/wiimj2d/sound/SndObjectPlayer.cpp      | 26 +++++-
+ source/wiimj2d/sound/SndObjectPlayer.h        | 19 +++++
+ 15 files changed, 272 insertions(+), 20 deletions(-)
+
+diff --git a/assets/CMakeLists.txt b/assets/CMakeLists.txt
+index dcd2c6f..0b3133e 100644
+--- a/assets/CMakeLists.txt
++++ b/assets/CMakeLists.txt
+@@ -139,6 +139,10 @@ set(DVD_FILES
+ 
+     Sound/BANK_SE_VOC_COURSE_KC.brbnk
+     Sound/GROUP_SE_VOC_COURSE_KC.brwar
++    Sound/BANK_SE_VOC_COURSE_RS.brbnk
++    Sound/GROUP_SE_VOC_COURSE_RS.brwar
++    Sound/BANK_SE_VOC_COURSE_DS.brbnk
++    Sound/GROUP_SE_VOC_COURSE_DS.brwar
+ 
+ # Pipe Randomizer resources
+ # ^^^^^^
+diff --git a/source/nw4r/snd/DvdSoundArchive.cpp b/source/nw4r/snd/DvdSoundArchive.cpp
+index 9e9422c..083ebbb 100644
+--- a/source/nw4r/snd/DvdSoundArchive.cpp
++++ b/source/nw4r/snd/DvdSoundArchive.cpp
+@@ -5,18 +5,30 @@
+ 
+ namespace nw4r::snd {
+ 
+-constexpr u32 TMP_REPLACE_FILE         = 1000;
++constexpr u32 TMP_REPLACE_FILE      = 1000;
++constexpr u32 TMP_REPLACE_FILE_MAX  = 4; // NSMBWRecomp: Toadette, plus extra characters' voices
+ 
+-const void*   s_tmpReplaceFile         = nullptr;
+-const void*   s_tmpReplaceWaveDataFile = nullptr;
++const void*   s_tmpReplaceFile[TMP_REPLACE_FILE_MAX];
++const void*   s_tmpReplaceWaveDataFile[TMP_REPLACE_FILE_MAX];
++u32           s_tmpReplaceFileCount = 0;
+ 
+ u32 DvdSoundArchive::RegisterTmpFile(
+     const void* pFile, const void* pWaveDataFile
+ ) {
+-    s_tmpReplaceFile         = pFile;
+-    s_tmpReplaceWaveDataFile = pWaveDataFile;
++    if (s_tmpReplaceFileCount >= TMP_REPLACE_FILE_MAX) {
++        return 0xFFFFFFFF;
++    }
++
++    s_tmpReplaceFile[s_tmpReplaceFileCount]         = pFile;
++    s_tmpReplaceWaveDataFile[s_tmpReplaceFileCount] = pWaveDataFile;
++
++    return TMP_REPLACE_FILE + s_tmpReplaceFileCount++;
++}
+ 
+-    return TMP_REPLACE_FILE;
++bool DvdSoundArchive::IsTmpFile(
++    u32 id
++) {
++    return id >= TMP_REPLACE_FILE && id < TMP_REPLACE_FILE + s_tmpReplaceFileCount;
+ }
+ 
+ /* VT+0x10 */
+@@ -24,11 +36,11 @@ u32 DvdSoundArchive::RegisterTmpFile(
+ const void* DvdSoundArchive::detail_GetWaveDataFileAddress(
+     u32 id
+ ) const {
+-    if (id != TMP_REPLACE_FILE) {
++    if (!IsTmpFile(id)) {
+         return nullptr;
+     }
+ 
+-    return s_tmpReplaceWaveDataFile;
++    return s_tmpReplaceWaveDataFile[id - TMP_REPLACE_FILE];
+ }
+ 
+ /* VT+0x0C */
+@@ -36,11 +48,11 @@ const void* DvdSoundArchive::detail_GetWaveDataFileAddress(
+ const void* DvdSoundArchive::detail_GetFileAddress(
+     u32 id
+ ) const {
+-    if (id != TMP_REPLACE_FILE) {
++    if (!IsTmpFile(id)) {
+         return nullptr;
+     }
+ 
+-    return s_tmpReplaceFile;
++    return s_tmpReplaceFile[id - TMP_REPLACE_FILE];
+ }
+ 
+ } // namespace nw4r::snd
+diff --git a/source/nw4r/snd/DvdSoundArchive.h b/source/nw4r/snd/DvdSoundArchive.h
+index bb3dc47..deeb8c7 100644
+--- a/source/nw4r/snd/DvdSoundArchive.h
++++ b/source/nw4r/snd/DvdSoundArchive.h
+@@ -37,7 +37,11 @@ public:
+     // Static Methods
+     // ^^^^^^
+ 
++    /// Registers a bank (and its wave archive) loaded by the game, under file ID 1000, 1001, ...
++    /// (in the order registered; 0xFFFFFFFF when full). A bank ID equal to the file ID reads it.
+     static u32 RegisterTmpFile(const void* pFile, const void* pWaveDataFile);
++
++    static bool IsTmpFile(u32 id);
+ };
+ 
+ } // namespace nw4r::snd
+diff --git a/source/nw4r/snd/SoundArchiveFile.cpp b/source/nw4r/snd/SoundArchiveFile.cpp
+index bb58ab3..50cf203 100644
+--- a/source/nw4r/snd/SoundArchiveFile.cpp
++++ b/source/nw4r/snd/SoundArchiveFile.cpp
+@@ -3,6 +3,9 @@
+ 
+ #include "SoundArchiveFile.h"
+ 
++#include "DvdSoundArchive.h"
++#include "sound/SndObjectPlayer.h"
++
+ #include <revolution/os.h>
+ 
+ namespace {
+@@ -62,6 +65,56 @@ static u32 GetBaseToadetteSoundId(
+     return id;
+ }
+ 
++// NSMBWRecomp: extra characters' voices. A voice set's sound IDs are a Toad voice's sound IDs plus
++// the set's offset; they play the Toad sequence with the set's own bank (see SndObjctPly).
++struct ExtraVoice_s {
++    u32 mBaseJoinId; // the Toad voice set it is made from (its PLAYER_JOIN sound)
++    u32 mBankId;     // the loaded bank (a DvdSoundArchive tmp file), 0 until loaded
++};
++
++static ExtraVoice_s s_extraVoice[SndObjctPly::EXTRA_VOICE_COUNT] = {
++    {SE_VOC_KO2_PLAYER_JOIN, 0}, // Rosalina (the pack's Yellow Toad bank)
++    {SE_VOC_KO_PLAYER_JOIN, 0},  // Daisy (the pack's Blue Toad bank)
++};
++
++static int GetExtraVoice(
++    u32 id
++) {
++    if (id < SndObjctPly::EXTRA_VOICE_ID_BASE) {
++        return -1;
++    }
++    u32 set = (id - SndObjctPly::EXTRA_VOICE_ID_BASE) / SndObjctPly::EXTRA_VOICE_ID_STRIDE;
++    return set < SndObjctPly::EXTRA_VOICE_COUNT ? static_cast<int>(set) : -1;
++}
++
++static u32 GetBaseSoundId(
++    u32 id
++) {
++    int set = GetExtraVoice(id);
++    if (set >= 0) {
++        return (id - SndObjctPly::EXTRA_VOICE_ID_BASE) % SndObjctPly::EXTRA_VOICE_ID_STRIDE;
++    }
++    return GetBaseToadetteSoundId(id);
++}
++
++} // namespace nw4r::snd::detail
++
++void SndObjctPly::registerExtraVoice(
++    int set, u32 bankId
++) {
++    if (set >= 0 && set < EXTRA_VOICE_COUNT) {
++        nw4r::snd::detail::s_extraVoice[set].mBankId = bankId;
++    }
++}
++
++bool SndObjctPly::hasExtraVoice(
++    int set
++) {
++    return set >= 0 && set < EXTRA_VOICE_COUNT && nw4r::snd::detail::s_extraVoice[set].mBankId != 0;
++}
++
++namespace nw4r::snd::detail {
++
+ EXTERN_REPL(
+     0x80276020, //
+     SoundType SoundArchiveFileReader::GetSoundTypeInternal(u32 id) const
+@@ -71,7 +124,7 @@ EXTERN_REPL(
+ SoundType SoundArchiveFileReader::GetSoundType(
+     u32 id
+ ) const {
+-    return GetSoundTypeInternal(GetBaseToadetteSoundId(id));
++    return GetSoundTypeInternal(GetBaseSoundId(id));
+ }
+ 
+ EXTERN_REPL(
+@@ -84,7 +137,7 @@ EXTERN_REPL(
+ bool SoundArchiveFileReader::ReadSoundInfo(
+     u32 id, SoundArchive::SoundInfo* pSoundInfo
+ ) const {
+-    return ReadSoundInfoInternal(GetBaseToadetteSoundId(id), pSoundInfo);
++    return ReadSoundInfoInternal(GetBaseSoundId(id), pSoundInfo);
+ }
+ 
+ EXTERN_REPL(
+@@ -97,12 +150,25 @@ EXTERN_REPL(
+ bool SoundArchiveFileReader::ReadSeqSoundInfo(
+     u32 id, SoundArchive::SeqSoundInfo* pInfo
+ ) const {
+-    bool result = ReadSeqSoundInfoInternal(GetBaseToadetteSoundId(id), pInfo);
+-    if (!result || !IsToadetteSound(id)) {
++    bool result = ReadSeqSoundInfoInternal(GetBaseSoundId(id), pInfo);
++    if (!result) {
++        return result;
++    }
++
++    if (IsToadetteSound(id)) {
++        pInfo->bankId = TOADETTE_BANK;
+         return result;
+     }
+ 
+-    pInfo->bankId = TOADETTE_BANK;
++    // An extra voice: swap the Toad's bank for the character's own (other banks stay)
++    int set = GetExtraVoice(id);
++    if (set >= 0 && s_extraVoice[set].mBankId != 0) {
++        SoundArchive::SeqSoundInfo base;
++        if (ReadSeqSoundInfoInternal(s_extraVoice[set].mBaseJoinId, &base) &&
++            base.bankId == pInfo->bankId) {
++            pInfo->bankId = s_extraVoice[set].mBankId;
++        }
++    }
+     return result;
+ }
+ 
+@@ -115,6 +181,12 @@ bool SoundArchiveFileReader::ReadBankInfo(
+         return true;
+     }
+ 
++    // Banks loaded by the game (DvdSoundArchive::RegisterTmpFile): the bank ID is the file ID
++    if (DvdSoundArchive::IsTmpFile(id)) {
++        pInfo->fileId = id;
++        return true;
++    }
++
+     const SoundArchiveFile::BankInfo* pSrc = impl_GetBankInfo(id);
+ 
+     if (pSrc == nullptr) {
+diff --git a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.cpp b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.cpp
+index 164dfd0..60ac565 100644
+--- a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.cpp
++++ b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.cpp
+@@ -5,6 +5,7 @@
+ 
+ #include "SndAudioMgr.h"
+ #include "SndID.h"
++#include "SndObjectPlayer.h"
+ #include "SndSceneMgr.h"
+ #include "d_CharacterChangeIndicator.h"
+ #include "d_CharacterChangeSelectArrow.h"
+@@ -650,6 +651,19 @@ void dCharacterChangeSelectBase_c::initializeState_PlayerOnStageWait() {
+         {SndID::SE_VOC_KO2_PLAYER_JOIN, SndID::SE_VOC_KO2_PLAYER_JOIN_MAME},
+     }[index % 8][player->mPowerup == PLAYER_MODE_e::MINI_MUSHROOM];
+ 
++    // An extra character with a voice of its own: its set's join voice
++    int voiceIndex = dExtraChara::getVoiceIndex(mDecidedCharacter);
++    int voiceSet   = voiceIndex - static_cast<int>(SndObjctPly::PLAYER_SOUND_INDEX_e::RS);
++    if (voiceSet >= 0 && voiceSet < SndObjctPly::EXTRA_VOICE_COUNT &&
++        SndObjctPly::hasExtraVoice(voiceSet)) {
++        // Rosalina's set is made from the Yellow Toad voice (KO2), Daisy's from Blue Toad (KO)
++        bool mini = player->mPowerup == PLAYER_MODE_e::MINI_MUSHROOM;
++        u16  toad = voiceSet == 0
++                        ? (mini ? SndID::SE_VOC_KO2_PLAYER_JOIN_MAME : SndID::SE_VOC_KO2_PLAYER_JOIN)
++                        : (mini ? SndID::SE_VOC_KO_PLAYER_JOIN_MAME : SndID::SE_VOC_KO_PLAYER_JOIN);
++        sound = SndObjctPly::getExtraVoiceSound(voiceSet, toad);
++    }
++
+     SndAudioMgr::sInstance->startSystemSe(sound, 1);
+     daPyMng_c::mPlayerType[mPlayerNo] = mDecidedCharacter;
+     if (!player->m0x262 && !player->m0x263) {
+diff --git a/source/wiimj2d/d_bases/d_layouts/d_StockItem.cpp b/source/wiimj2d/d_bases/d_layouts/d_StockItem.cpp
+index ec39d49..66bcfa3 100644
+--- a/source/wiimj2d/d_bases/d_layouts/d_StockItem.cpp
++++ b/source/wiimj2d/d_bases/d_layouts/d_StockItem.cpp
+@@ -9,6 +9,7 @@
+ #include "d_a_wm_2DPlayer.h"
+ #include "d_a_wm_Item.h"
+ #include "d_audio.h"
++#include "d_extra_chara.h"
+ #include "d_mj2d_game.h"
+ #include "d_wm_seManager.h"
+ #include <iterator>
+@@ -791,7 +792,15 @@ UNDEF_807b0430:;
+     dAudio::SndObjctCSPly_c* playerSound =
+         dWmSeManager_c::m_pInstance->mpObjCSPlyArray[static_cast<int>(character)];
+     playerSound->mSoundPlyMode = (isMame) ? 3 : 0;
++
++    // NSMBWRecomp: an extra character with a voice of its own
++    SndObjctPly::PLAYER_SOUND_INDEX_e prev = playerSound->mPlayerSndIndex;
++    int voiceIndex = dExtraChara::getCharaVoiceIndex(dExtraChara::getSkin(character));
++    if (voiceIndex >= 0) {
++        playerSound->mPlayerSndIndex = static_cast<SndObjctPly::PLAYER_SOUND_INDEX_e>(voiceIndex);
++    }
+     playerSound->startVoiceSound(SndObjctPly::PLAYER_VOICE_e::GET_STAR, 0);
++    playerSound->mPlayerSndIndex = prev;
+ }
+ 
+ [[nsmbw(0x807B06C0)]]
+diff --git a/source/wiimj2d/d_bases/d_wm/d_wm_seManager.cpp b/source/wiimj2d/d_bases/d_wm/d_wm_seManager.cpp
+index 8a597f6..55bb56b 100644
+--- a/source/wiimj2d/d_bases/d_wm/d_wm_seManager.cpp
++++ b/source/wiimj2d/d_bases/d_wm/d_wm_seManager.cpp
+@@ -10,6 +10,7 @@
+ #include "SndObjectPlayer.h"
+ #include "d_a_player_manager.h"
+ #include "d_audio.h"
++#include "d_extra_chara.h"
+ #include "d_mj2d_game.h"
+ #include <iterator>
+ 
+@@ -809,6 +810,17 @@ void dWmSeManager_c::playPlyVoice(
+     dAudio::SndObjctCSPly_c* playerSound = mpObjCSPlyArray[plyIndex];
+ 
+     playerSound->mSoundPlyMode           = getSoundPlyMode(playerMode);
++
++    // NSMBWRecomp: an extra character with a voice of its own
++    int voiceIndex = dExtraChara::getCharaVoiceIndex(dExtraChara::getCharaFromModelType(player));
++    if (voiceIndex >= 0) {
++        SndObjctPly::PLAYER_SOUND_INDEX_e prev = playerSound->mPlayerSndIndex;
++        playerSound->mPlayerSndIndex = static_cast<SndObjctPly::PLAYER_SOUND_INDEX_e>(voiceIndex);
++        playerSound->startVoiceSound(voiceId, 0);
++        playerSound->mPlayerSndIndex = prev;
++        return;
++    }
++
+     playerSound->startVoiceSound(voiceId, 0);
+ }
+ 
+diff --git a/source/wiimj2d/d_player/d_actors/d_a_player.cpp b/source/wiimj2d/d_player/d_actors/d_a_player.cpp
+index 6877dc1..587e1f9 100644
+--- a/source/wiimj2d/d_player/d_actors/d_a_player.cpp
++++ b/source/wiimj2d/d_player/d_actors/d_a_player.cpp
+@@ -889,7 +889,7 @@ UNDEF_801450c8:;
+ UNDEF_80145100:;
+                          // Proper offset for character sounds
+ /* 80145100 801F14D4 */  lwz      r3, 0x14D4(r31); // mPlayerType
+-                         bl       getPlayerColorType__9daPyMng_cF13PLAYER_TYPE_e;
++                         bl       dExtraChara_getVoiceIndex; // NSMBWRecomp: skins' own voices
+ /* 80145148          */  stw      r3, 0xE98(r31); // mSndObjctPly.mPlayerSndIndex
+ 
+ /* 8014514C 7FE3FB78 */  mr       r3, r31;
+diff --git a/source/wiimj2d/d_project/d_project.cpp b/source/wiimj2d/d_project/d_project.cpp
+index a8bfc89..ed1018b 100644
+--- a/source/wiimj2d/d_project/d_project.cpp
++++ b/source/wiimj2d/d_project/d_project.cpp
+@@ -56,6 +56,7 @@ dProject_c::dProject_c() {
+     daPyMng_c::initGame();
+ 
+     SndAudioMgr::sInstance->loadKinopicoSound();
++    SndAudioMgr::sInstance->loadExtraVoices();
+     dExtraChara::loadIcons(); // NSMBWRecomp
+ 
+     loadVersionJson();
+diff --git a/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp b/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
+index 85a6a89..20b95d1 100644
+--- a/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
++++ b/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
+@@ -6,6 +6,7 @@
+ #include "d_a_player_manager.h"
+ #include "m_dvd.h"
+ #include "m_heap.h"
++#include "sound/SndObjectPlayer.h"
+ 
+ namespace dExtraChara {
+ 
+@@ -295,4 +296,26 @@ TPLPalette* getIcon(EXTRA_CHARA_e chara, bool portrait) {
+     return s_icons[index][portrait ? 1 : 0];
+ }
+ 
++int getCharaVoiceIndex(EXTRA_CHARA_e chara) {
++    // Characters whose pack came with voices (made into banks of their own, see SndAudioMgr)
++    switch (chara) {
++    case EXTRA_CHARA_e::ROSALINA:
++        return static_cast<int>(SndObjctPly::PLAYER_SOUND_INDEX_e::RS);
++    case EXTRA_CHARA_e::DAISY:
++        return static_cast<int>(SndObjctPly::PLAYER_SOUND_INDEX_e::DS);
++    default:
++        return -1;
++    }
++}
++
++int getVoiceIndex(PLAYER_TYPE_e type) {
++    int index = getCharaVoiceIndex(getSkin(type));
++    return index >= 0 ? index : daPyMng_c::getPlayerColorType(type);
++}
++
+ } // namespace dExtraChara
++
++// For the player actor's assembly (d_a_player.cpp): the voice set of a player type.
++extern "C" int dExtraChara_getVoiceIndex(PLAYER_TYPE_e type) {
++    return dExtraChara::getVoiceIndex(type);
++}
+diff --git a/source/wiimj2d/d_static/d_player_model/d_extra_chara.h b/source/wiimj2d/d_static/d_player_model/d_extra_chara.h
+index b77f832..e3c3c07 100644
+--- a/source/wiimj2d/d_static/d_player_model/d_extra_chara.h
++++ b/source/wiimj2d/d_static/d_player_model/d_extra_chara.h
+@@ -113,6 +113,13 @@ void loadIcons();
+ /// nw4r::lyt::TexMap::ReplaceImage; nullptr if missing.
+ TPLPalette* getIcon(EXTRA_CHARA_e chara, bool portrait);
+ 
++/// The voice set (SndObjctPly::PLAYER_SOUND_INDEX_e) of an extra character with a voice of its
++/// own, or -1 (it uses its look-alike's voice).
++int getCharaVoiceIndex(EXTRA_CHARA_e chara);
++
++/// The voice set of a player type: its skin's own voice, or the type's.
++int getVoiceIndex(PLAYER_TYPE_e type);
++
+ /// The player type currently carrying an extra character, or COUNT.
+ PLAYER_TYPE_e findCarrier(EXTRA_CHARA_e chara);
+ 
+diff --git a/source/wiimj2d/sound/SndAudioMgr.cpp b/source/wiimj2d/sound/SndAudioMgr.cpp
+index 4832ce6..8f1a4ca 100644
+--- a/source/wiimj2d/sound/SndAudioMgr.cpp
++++ b/source/wiimj2d/sound/SndAudioMgr.cpp
+@@ -3,7 +3,9 @@
+ 
+ #include "SndAudioMgr.h"
+ 
++#include "SndObjectPlayer.h"
+ #include "m_dvd.h"
++#include "m_heap.h"
+ #include <egg/core/eggDvdRipper.h>
+ #include <nw4r/snd/DvdSoundArchive.h>
+ #include <revolution/os.h>
+@@ -49,3 +51,55 @@ void SndAudioMgr::loadKinopicoSound() {
+ 
+     nw4r::snd::DvdSoundArchive::RegisterTmpFile(bnkData, waveData);
+ }
++
++// NSMBWRecomp: loads a bank and its wave archive, in the sound heap or (when that is full) the
++// archive heap. Returns the bank's ID, or 0.
++static u32 loadTmpBank(
++    nw4r::snd::SoundHeap& soundHeap, const char* bnkPath, const char* warPath
++) {
++    u32 bnkSize = 0, waveSize = 0;
++    mDvd::getFileSize(bnkPath, &bnkSize);
++    mDvd::getFileSize(warPath, &waveSize);
++    if (bnkSize == 0 || waveSize == 0) {
++        return 0;
++    }
++
++    void* data[2]   = {};
++    u32   sizes[2]  = {bnkSize, waveSize};
++    const char* paths[2] = {bnkPath, warPath};
++    for (int i = 0; i < 2; i++) {
++        void* buffer = soundHeap.Alloc(sizes[i]);
++        if (buffer != nullptr) {
++            buffer = mDvd::loadToMainRAM(
++                paths[i], static_cast<char*>(buffer), nullptr,
++                EGG::DvdRipper::EAllocDirection::ALLOC_DIR_TOP, 0, nullptr, nullptr
++            );
++        } else {
++            buffer = mDvd::loadToMainRAM(
++                paths[i], nullptr, mHeap::g_archiveHeap,
++                EGG::DvdRipper::EAllocDirection::ALLOC_DIR_TOP, 0, nullptr, nullptr
++            );
++        }
++        if (buffer == nullptr) {
++            OS_REPORT("Failed to load %s\n", paths[i]);
++            return 0;
++        }
++        data[i] = buffer;
++    }
++
++    u32 id = nw4r::snd::DvdSoundArchive::RegisterTmpFile(data[0], data[1]);
++    return id == 0xFFFFFFFF ? 0 : id;
++}
++
++void SndAudioMgr::loadExtraVoices() {
++    static const char* const s_paths[SndObjctPly::EXTRA_VOICE_COUNT][2] = {
++        {"/Sound/BANK_SE_VOC_COURSE_RS.brbnk", "/Sound/GROUP_SE_VOC_COURSE_RS.brwar"},
++        {"/Sound/BANK_SE_VOC_COURSE_DS.brbnk", "/Sound/GROUP_SE_VOC_COURSE_DS.brwar"},
++    };
++
++    for (int i = 0; i < SndObjctPly::EXTRA_VOICE_COUNT; i++) {
++        SndObjctPly::registerExtraVoice(
++            i, loadTmpBank(mHeapMgr.mHeap, s_paths[i][0], s_paths[i][1])
++        );
++    }
++}
+diff --git a/source/wiimj2d/sound/SndAudioMgr.h b/source/wiimj2d/sound/SndAudioMgr.h
+index 9b6d32e..a3bd2b6 100644
+--- a/source/wiimj2d/sound/SndAudioMgr.h
++++ b/source/wiimj2d/sound/SndAudioMgr.h
+@@ -23,6 +23,9 @@ public:
+ 
+     void loadKinopicoSound();
+ 
++    /// NSMBWRecomp: Rosalina's and Daisy's voice banks (after loadKinopicoSound).
++    void loadExtraVoices();
++
+ public:
+     // Instance Variables
+     // ^^^^^^
+diff --git a/source/wiimj2d/sound/SndObjectPlayer.cpp b/source/wiimj2d/sound/SndObjectPlayer.cpp
+index 6a260d7..6fdac7a 100644
+--- a/source/wiimj2d/sound/SndObjectPlayer.cpp
++++ b/source/wiimj2d/sound/SndObjectPlayer.cpp
+@@ -411,6 +411,26 @@ SndObjctPly::holdSound(u32 soundId, const nw4r::math::VEC2& position, u32 remote
+ [[nsmbw(0x8019A810)]]
+ nw4r::snd::SoundHandle* SndObjctPly::startFootSound(u32 soundId, f32 param2, u32 remoteMask);
+ 
++// NSMBWRecomp: extra characters' voice sets are made from a Toad voice (the sound IDs of a set
++// are the Toad's, offset; the sound archive gives them the set's own bank)
++static constexpr SndObjctPly::PLAYER_SOUND_INDEX_e EXTRA_VOICE_BASE[SndObjctPly::EXTRA_VOICE_COUNT] = {
++    SndObjctPly::PLAYER_SOUND_INDEX_e::KO2, // Rosalina
++    SndObjctPly::PLAYER_SOUND_INDEX_e::KO,  // Daisy
++};
++
++static u32 getVoiceSoundId(
++    SndObjctPly::PLAYER_SOUND_INDEX_e index, SndObjctPly::PLAYER_VOICE_e voice
++) {
++    int set = static_cast<int>(index) - static_cast<int>(SndObjctPly::PLAYER_SOUND_INDEX_e::RS);
++    if (set >= 0 && set < SndObjctPly::EXTRA_VOICE_COUNT) {
++        u32 toad = PLAYER_VOICE_SOUND_ID_LIST[static_cast<int>(EXTRA_VOICE_BASE[set])]
++                                             [static_cast<int>(voice)];
++        // Not loaded: the Toad's own voice
++        return SndObjctPly::hasExtraVoice(set) ? SndObjctPly::getExtraVoiceSound(set, toad) : toad;
++    }
++    return PLAYER_VOICE_SOUND_ID_LIST[static_cast<int>(index)][static_cast<int>(voice)];
++}
++
+ [[nsmbw(0x8019AAB0)]]
+ nw4r::snd::SoundHandle* SndObjctPly::startVoiceSound(
+     PLAYER_VOICE_e voice, u32 remoteMask
+@@ -429,8 +449,7 @@ nw4r::snd::SoundHandle* SndObjctPly::startVoiceSound(
+             dGameCom::rndInt(2) == 0 ? PLAYER_SOUND_INDEX_e::KO : PLAYER_SOUND_INDEX_e::KO2;
+     }
+ 
+-    u32 sound =
+-        PLAYER_VOICE_SOUND_ID_LIST[static_cast<int>(playerSndIndex)][static_cast<int>(voice)];
++    u32 sound = getVoiceSoundId(playerSndIndex, voice);
+ 
+     if (GetPlayingSoundCount(1) >= 1 || VT_0x1C(sound, 1) != 0) {
+         return nullptr;
+@@ -480,8 +499,7 @@ nw4r::snd::SoundHandle* SndObjctPly::holdVoiceSound(
+             dGameCom::rndInt(2) == 0 ? PLAYER_SOUND_INDEX_e::KO : PLAYER_SOUND_INDEX_e::KO2;
+     }
+ 
+-    u32 sound =
+-        PLAYER_VOICE_SOUND_ID_LIST[static_cast<int>(playerSndIndex)][static_cast<int>(voice)];
++    u32 sound = getVoiceSoundId(playerSndIndex, voice);
+ 
+     nw4r::snd::SoundHandle* handle = holdSound(sound, remoteMask);
+ 
+diff --git a/source/wiimj2d/sound/SndObjectPlayer.h b/source/wiimj2d/sound/SndObjectPlayer.h
+index a6a6757..608eee1 100644
+--- a/source/wiimj2d/sound/SndObjectPlayer.h
++++ b/source/wiimj2d/sound/SndObjectPlayer.h
+@@ -99,9 +99,28 @@ public:
+         KO3 = 6,
+         KO4 = 7,
+ 
++        // NSMBWRecomp: extra characters with voices of their own (see EXTRA_VOICE_*)
++        RS  = 8, // Rosalina
++        DS  = 9, // Daisy
++
+         COUNT,
+     };
+ 
++    /// Extra voice sets (NSMBWRecomp): set i is PLAYER_SOUND_INDEX_e::RS + i. Its sound IDs are
++    /// EXTRA_VOICE_ID_BASE + i * EXTRA_VOICE_ID_STRIDE + a Toad voice's sound ID, played with the
++    /// set's own bank (loaded at boot, see SndAudioMgr::loadExtraVoices).
++    static constexpr s32 EXTRA_VOICE_COUNT     = 2;
++    static constexpr u32 EXTRA_VOICE_ID_BASE   = 6000;
++    static constexpr u32 EXTRA_VOICE_ID_STRIDE = 2000;
++
++    static void registerExtraVoice(int set, u32 bankId);
++    static bool hasExtraVoice(int set);
++
++    /// The sound ID a voice set plays for a sound of the Toad voice it is made from.
++    static u32 getExtraVoiceSound(int set, u32 toadSound) {
++        return EXTRA_VOICE_ID_BASE + set * EXTRA_VOICE_ID_STRIDE + toadSound;
++    }
++
+     static constexpr s32 PLAYER_SOUND_INDEX_COUNT = static_cast<s32>(PLAYER_SOUND_INDEX_e::COUNT);
+ 
+ public:
+-- 
+2.50.1 (Apple Git-155)
+

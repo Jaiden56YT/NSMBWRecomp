@@ -1,0 +1,577 @@
+From 2201e7f9a403de1817a27f608dd7b4b822448056 Mon Sep 17 00:00:00 2001
+From: Jaiden Goodwin <jaiden56@Jaidens-Air.lan>
+Date: Thu, 3 Dec 2026 18:53:20 -0500
+Subject: [PATCH 04/20] Extra characters get slots of their own; Dry Bowser
+ over Bowser
+
+Each extra character keeps its own lives, coins, powerup and equipment. Putting one on a
+player type stores the type's (or the previous extra character's) stats and loads the new
+one's; the JSON save stores every character's own stats (extra ones under their names,
+outside dMj2dGame_c, which has no room). Object/koopa.arc: Dry Bowser model (asset not
+committed).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ assets/CMakeLists.txt                         |   1 +
+ .../d_layouts/d_CharacterChangeSelectBase.cpp |  25 +++-
+ .../d_bases/d_scenes/d_s_GameSetup.cpp        |   5 +-
+ .../d_static/d_managers/d_save_manager.cpp    |  11 +-
+ source/wiimj2d/d_static/d_mj2d/d_mj2d_game.h  |   1 +
+ .../d_static/d_mj2d/d_mj2d_json_handler.cpp   |  98 ++++++++++++-
+ .../d_static/d_mj2d/d_mj2d_json_handler.h     |  10 +-
+ .../d_static/d_player_model/d_extra_chara.cpp | 137 +++++++++++++++++-
+ .../d_static/d_player_model/d_extra_chara.h   |  46 ++++++
+ 9 files changed, 316 insertions(+), 18 deletions(-)
+
+diff --git a/assets/CMakeLists.txt b/assets/CMakeLists.txt
+index cc276b9..39dc015 100644
+--- a/assets/CMakeLists.txt
++++ b/assets/CMakeLists.txt
+@@ -117,6 +117,7 @@ set(DVD_FILES
+     Object/ExRDAnm.arc/g3d/model.brres
+     Object/ExToadsworth.arc/g3d/model.brres
+     Object/ExToadella.arc/g3d/model.brres
++    Object/koopa.arc/g3d/koopa.brres
+ 
+     Sound/BANK_SE_VOC_COURSE_KC.brbnk
+     Sound/GROUP_SE_VOC_COURSE_KC.brwar
+diff --git a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.cpp b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.cpp
+index 8e016ee..5e6bcab 100644
+--- a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.cpp
++++ b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.cpp
+@@ -137,10 +137,16 @@ PLAYER_TYPE_e dCharacterChangeSelectBase_c::pickCarrier(
+         return carrier;
+     }
+ 
+-    // 2. A free, unskinned type, from the end of the list so the first characters stay free.
++    // 2. This player's current type if it already carries an extra character (it is ours)
++    PLAYER_TYPE_e current = mPlayerNo >= 0 ? daPyMng_c::mPlayerType[mPlayerNo] : PLAYER_TYPE_e::COUNT;
++    if (current != PLAYER_TYPE_e::COUNT && !isCharacterLocked(current) &&
++        dExtraChara::getSkin(current) != EXTRA_CHARA_e::NONE) {
++        return current;
++    }
++
++    // 3. A free, unskinned type, from the end of the list so the first characters stay free.
+     //    Not this player's current type, so a change of character also changes the type and the
+     //    world map rebuilds the model.
+-    PLAYER_TYPE_e current = mPlayerNo >= 0 ? daPyMng_c::mPlayerType[mPlayerNo] : PLAYER_TYPE_e::COUNT;
+     for (int i = CHARACTER_COUNT - 1; i >= 0; i--) {
+         PLAYER_TYPE_e type = dMj2dGame_c::scDefaultPlayerTypes[i];
+         if (type != current && !isCharacterLocked(type) &&
+@@ -149,7 +155,7 @@ PLAYER_TYPE_e dCharacterChangeSelectBase_c::pickCarrier(
+         }
+     }
+ 
+-    // 3. Any type nobody else has
++    // 4. Any type nobody else has
+     if (current != PLAYER_TYPE_e::COUNT && !isCharacterLocked(current)) {
+         return current;
+     }
+@@ -278,8 +284,19 @@ void dCharacterChangeSelectBase_c::initDecidedCharacter() {
+     PLAYER_TYPE_e type  = extra != 0 ? pickCarrier(extra) : getCharacterFromBase(mOption);
+     EXTRA_CHARA_e skin  = static_cast<EXTRA_CHARA_e>(extra);
+ 
++    // A type this player leaves gives its extra character back to its own slot
++    PLAYER_TYPE_e current = mPlayerNo >= 0 ? daPyMng_c::mPlayerType[mPlayerNo] : PLAYER_TYPE_e::COUNT;
++    if (current != type && current != PLAYER_TYPE_e::COUNT &&
++        dExtraChara::getSkin(current) != EXTRA_CHARA_e::NONE && !isCharacterLocked(current)) {
++        dExtraChara::changeSkin(current, EXTRA_CHARA_e::NONE);
++        if (da2DPlayer_c* player = mp2DPlayer[current]) {
++            player->reloadModel();
++        }
++    }
++
++    // Each extra character has its own lives, coins and powerup: changeSkin swaps them in
+     if (dExtraChara::getSkin(type) != skin) {
+-        dExtraChara::setSkin(type, skin);
++        dExtraChara::changeSkin(type, skin);
+         if (da2DPlayer_c* player = mp2DPlayer[type]) {
+             player->reloadModel();
+         }
+diff --git a/source/wiimj2d/d_bases/d_scenes/d_s_GameSetup.cpp b/source/wiimj2d/d_bases/d_scenes/d_s_GameSetup.cpp
+index 1fd1016..94fe110 100644
+--- a/source/wiimj2d/d_bases/d_scenes/d_s_GameSetup.cpp
++++ b/source/wiimj2d/d_bases/d_scenes/d_s_GameSetup.cpp
+@@ -114,10 +114,13 @@ void dScGameSetup_c::executeState_FileSelect() {
+         }
+         dSaveMng_c::m_instance->initLoadGame(choice);
+     } else {
++        // NSMBWRecomp: no extra characters on a new game (before the lives are reset, as taking
++        // one off gives the type its own stats back)
++        dExtraChara::clearSkins();
++        dExtraChara::resetExtraStats();
+         for (int& rest : daPyMng_c::mRest) {
+             rest = daPyMng_c::START_REST;
+         }
+-        dExtraChara::clearSkins(); // NSMBWRecomp
+         daPyMng_c::checkBonusNoCap();
+         if (choice == 3) {
+             dInfo_c::mGameFlag &= ~dInfo_c::GameFlag_e::COIN_BATTLE;
+diff --git a/source/wiimj2d/d_static/d_managers/d_save_manager.cpp b/source/wiimj2d/d_static/d_managers/d_save_manager.cpp
+index 8438ad1..1cac8a0 100644
+--- a/source/wiimj2d/d_static/d_managers/d_save_manager.cpp
++++ b/source/wiimj2d/d_static/d_managers/d_save_manager.cpp
+@@ -153,6 +153,8 @@ void dSaveMng_c::prepareSave() {
+         game->setCoin(static_cast<int>(type), daPyMng_c::mCoin[type]);
+         game->mPlayerSkin[ply] = static_cast<u8>(dExtraChara::getSkin(type));
+     }
++    // NSMBWRecomp: each type's own stats, and each extra character's (they replace the above)
++    dExtraChara::saveStats(game, mData.mHeader.mLastSelectedFile);
+ 
+     dInfo_c* info = dInfo_c::m_instance;
+ 
+@@ -193,7 +195,14 @@ void dSaveMng_c::initLoadGame(
+         daPyMng_c::mRest[type]                                      = game->getRest(i);
+         daPyMng_c::mCreateItem[type]                                = game->getCreateItem(i);
+         daPyMng_c::mCoin[type]                                      = game->getCoin(i);
+-        dExtraChara::setSkin(type, static_cast<EXTRA_CHARA_e>(game->mPlayerSkin[i]));
++        dExtraChara::setSkin(type, EXTRA_CHARA_e::NONE);
++    }
++    // NSMBWRecomp: the extra characters' own stats, then each type's saved extra character
++    dExtraChara::loadStats(file);
++    for (int i = 0; i < PLAYER_COUNT; i++) {
++        dExtraChara::changeSkin(
++            static_cast<PLAYER_TYPE_e>(i), static_cast<EXTRA_CHARA_e>(game->mPlayerSkin[i])
++        );
+     }
+ 
+     dInfo_c* info = dInfo_c::m_instance;
+diff --git a/source/wiimj2d/d_static/d_mj2d/d_mj2d_game.h b/source/wiimj2d/d_static/d_mj2d/d_mj2d_game.h
+index c1fc3f2..e1fbf49 100644
+--- a/source/wiimj2d/d_static/d_mj2d/d_mj2d_game.h
++++ b/source/wiimj2d/d_static/d_mj2d/d_mj2d_game.h
+@@ -969,6 +969,7 @@ private:
+      */
+     u8 mPlayerSkin[PLAYER_COUNT];
+ 
++
+     /**
+      * Ensures space for the CRC32 checksum.
+      */
+diff --git a/source/wiimj2d/d_static/d_mj2d/d_mj2d_json_handler.cpp b/source/wiimj2d/d_static/d_mj2d/d_mj2d_json_handler.cpp
+index 7f68292..dc54e91 100644
+--- a/source/wiimj2d/d_static/d_mj2d/d_mj2d_json_handler.cpp
++++ b/source/wiimj2d/d_static/d_mj2d/d_mj2d_json_handler.cpp
+@@ -3,6 +3,8 @@
+ 
+ #include "d_mj2d_json_handler.h"
+ 
++#include "d_extra_chara.h"
++
+ #include "c_json.h"
+ #include "d_info.h"
+ #include "d_mj2d_data.h"
+@@ -312,6 +314,39 @@ static dInfo_c::StageNo_s decodeFullStageName(
+     };
+ }
+ 
++// NSMBWRecomp: extra character slot names (EXTRA_CHARA_e - 1)
++static constexpr const char* l_extraCharaKeys[] = {
++    "sonic", "shadow", "rayman", "wario", "waluigi", "rosalina", "daisy", "toadsworth", "toadella",
++};
++static_assert(std::size(l_extraCharaKeys) == EXTRA_CHARA_COUNT);
++
++static int decodeExtraChara(
++    u32 hash
++) {
++    switch (hash) {
++    case strHash("sonic"):
++        return 0;
++    case strHash("shadow"):
++        return 1;
++    case strHash("rayman"):
++        return 2;
++    case strHash("wario"):
++        return 3;
++    case strHash("waluigi"):
++        return 4;
++    case strHash("rosalina"):
++        return 5;
++    case strHash("daisy"):
++        return 6;
++    case strHash("toadsworth"):
++        return 7;
++    case strHash("toadella"):
++        return 8;
++    default:
++        return -1;
++    }
++}
++
+ static PLAYER_TYPE_e decodePlayerType(
+     const char* str, std::size_t length, u32 hash
+ ) {
+@@ -909,7 +944,8 @@ bool dMj2dJsonHandler_c::key(
+ 
+     case Object_e::PLAYER_KEY: {
+         mPlayer = decodePlayerType(str, length, hash);
+-        if (mPlayer == PLAYER_TYPE_e::COUNT) {
++        mExtra  = mPlayer == PLAYER_TYPE_e::COUNT ? decodeExtraChara(hash) : -1;
++        if (mPlayer == PLAYER_TYPE_e::COUNT && mExtra < 0) {
+             mFlags |= UNKNOWN_OBJECT;
+             return true;
+         }
+@@ -922,6 +958,33 @@ bool dMj2dJsonHandler_c::key(
+         int index   = static_cast<int>(mPlayer);
+         mValueCount = 1;
+ 
++        // NSMBWRecomp: an extra character's own slot
++        if (mExtra >= 0) {
++            switch (hash) {
++            case strHash("coins"):
++                mpValue = &dExtraChara::getSaveSlots(mSaveSlot).mCoin[mExtra];
++                break;
++            case strHash("lives"):
++                mpValue = &dExtraChara::getSaveSlots(mSaveSlot).mLife[mExtra];
++                break;
++            case strHash("equip"):
++                mValueCount = 8;
++                mFlags |= EXPECT_ARRAY_START;
++                dExtraChara::getSaveSlots(mSaveSlot).mCreateItem[mExtra] =
++                    static_cast<dMj2dGame_c::PLAYER_CREATE_ITEM_u8_e>(0);
++                mpValue = &dExtraChara::getSaveSlots(mSaveSlot).mCreateItem[mExtra];
++                break;
++            case strHash("powerup"):
++                mpValue = &dExtraChara::getSaveSlots(mSaveSlot).mPowerup[mExtra];
++                break;
++            default:
++                mValueCount = 0;
++                mFlags |= UNKNOWN_OBJECT;
++                return true;
++            }
++            return true;
++        }
++
+         switch (hash) {
+         case strHash("continues"):
+             mpValue = &game.mPlayerContinue[index];
+@@ -1228,6 +1291,7 @@ bool dMj2dJsonHandler_c::endObject() {
+     if (mObject == Object_e::PLAYER) {
+         mObject = Object_e::PLAYER_KEY;
+         mPlayer = PLAYER_TYPE_e::COUNT;
++        mExtra  = -1;
+         return true;
+     } else if (mObject == Object_e::PLAYER_KEY) {
+         mObject = Object_e::FILE;
+@@ -1439,7 +1503,7 @@ bool dMj2dJsonHandler_c::marshalFileData(
+                 marshalBitIndices(w, g.mOtehonMenuOpen)
+             && w.endArray() &&
+             w.key("player") && w.startObject() &&
+-                marshalPlayerData(w, g)
++                marshalPlayerData(w, g, slot)
+             && w.endObject() &&
+             w.key("world") && w.startObject() &&
+                 marshalWorldData(w, g)
+@@ -1466,16 +1530,44 @@ bool dMj2dJsonHandler_c::marshalStockItem(
+ }
+ 
+ bool dMj2dJsonHandler_c::marshalPlayerData(
+-    cJson::Writer_c& w, const dMj2dGame_c& g
++    cJson::Writer_c& w, const dMj2dGame_c& g, int slot
+ ) {
+     for (std::size_t i = 0; i < std::size(dMj2dGame_c::scDefaultPlayerTypes); i++) {
+         if (!marshalPlayerData(w, g, dMj2dGame_c::scDefaultPlayerTypes[i])) {
+             return false;
+         }
+     }
++    for (int i = 0; i < EXTRA_CHARA_COUNT; i++) {
++        if (!marshalExtraData(w, dExtraChara::getSaveSlots(slot), i)) {
++            return false;
++        }
++    }
+     return true;
+ }
+ 
++bool dMj2dJsonHandler_c::marshalExtraData(
++    cJson::Writer_c& w, const dExtraChara::SaveSlots_s& s, int extra
++) {
++    // NSMBWRecomp: an extra character's own slot (only once it has been played)
++    if (s.mLife[extra] == 0) {
++        return true;
++    }
++
++    using enum PLAYER_CREATE_ITEM_e;
++    const PLAYER_CREATE_ITEM_e equip = static_cast<PLAYER_CREATE_ITEM_e>(s.mCreateItem[extra]);
++
++    // clang-format off
++    return w.key(l_extraCharaKeys[extra]) && w.startObject() && (
++        w.field("lives", s.mLife[extra]) &&
++        w.field("coins", s.mCoin[extra]) &&
++        w.key("equip") && w.startArray() && (
++            (!(equip & STAR_POWER) || w.string("star_power"))
++        ) && w.endArray() &&
++        w.field("powerup", encode(static_cast<PLAYER_MODE_e>(s.mPowerup[extra])))
++    ) && w.endObject();
++    // clang-format on
++}
++
+ bool dMj2dJsonHandler_c::marshalPlayerData(
+     cJson::Writer_c& w, const dMj2dGame_c& g, PLAYER_TYPE_e player
+ ) {
+diff --git a/source/wiimj2d/d_static/d_mj2d/d_mj2d_json_handler.h b/source/wiimj2d/d_static/d_mj2d/d_mj2d_json_handler.h
+index 98c8211..8f443b2 100644
+--- a/source/wiimj2d/d_static/d_mj2d/d_mj2d_json_handler.h
++++ b/source/wiimj2d/d_static/d_mj2d/d_mj2d_json_handler.h
+@@ -1,5 +1,9 @@
+ #pragma once
+ 
++namespace dExtraChara {
++struct SaveSlots_s;
++}
++
+ #include "c_json.h"
+ #include "d_mj2d_data.h"
+ #include "d_mj2d_game.h"
+@@ -104,6 +108,7 @@ private:
+ 
+     s8            mSaveSlot   = -1;
+     PLAYER_TYPE_e mPlayer     = PLAYER_TYPE_e::COUNT;
++    int           mExtra      = -1; // NSMBWRecomp: extra character slot being parsed
+     WORLD_e       mWorld      = WORLD_e::COUNT;
+     STAGE_e       mCourse     = STAGE_e::COUNT;
+     u8            mWmEnemy    = AMBUSH_ENEMY_COUNT;
+@@ -123,7 +128,10 @@ private:
+     static bool marshalAvailableWorlds(cJson::Writer_c& w, const dMj2dHeader_c& header);
+     static bool marshalFileData(cJson::Writer_c& w, const dMj2dData_c* data);
+     static bool marshalPlayerData(cJson::Writer_c& w, const dMj2dGame_c& g, PLAYER_TYPE_e player);
+-    static bool marshalPlayerData(cJson::Writer_c& w, const dMj2dGame_c& g);
++    static bool marshalPlayerData(cJson::Writer_c& w, const dMj2dGame_c& g, int slot);
++    static bool marshalExtraData(
++        cJson::Writer_c& w, const dExtraChara::SaveSlots_s& s, int extra
++    );
+     static bool marshalWorldData(cJson::Writer_c& w, const dMj2dGame_c& g);
+     static bool marshalWorldAmbushEnemyData(cJson::Writer_c& w, const dMj2dGame_c& g, int world);
+     static bool marshalWorldCourseData(cJson::Writer_c& w, const dMj2dGame_c& g, int world);
+diff --git a/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp b/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
+index 8d3102f..c0ad96b 100644
+--- a/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
++++ b/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
+@@ -3,6 +3,8 @@
+ 
+ #include "d_extra_chara.h"
+ 
++#include "d_a_player_manager.h"
++
+ namespace dExtraChara {
+ 
+ using MT = dPyMdlMng_c::ModelType_e;
+@@ -72,22 +74,141 @@ void setSkin(PLAYER_TYPE_e type, EXTRA_CHARA_e chara) {
+     s_skin[index] = chara;
+ }
+ 
++static Stats_s s_extraStats[EXTRA_CHARA_COUNT];
++static Stats_s s_stashedStats[CHARACTER_COUNT];
++
++static Stats_s defaultStats() {
++    return {daPyMng_c::START_REST, 0, PLAYER_MODE_e::NONE, PLAYER_CREATE_ITEM_e::NONE};
++}
++
++static Stats_s readType(PLAYER_TYPE_e type) {
++    return {
++        daPyMng_c::mRest[type], daPyMng_c::mCoin[type], daPyMng_c::mPlayerMode[type],
++        daPyMng_c::mCreateItem[type]
++    };
++}
++
++static void writeType(PLAYER_TYPE_e type, const Stats_s& stats) {
++    daPyMng_c::mRest[type]       = stats.mRest;
++    daPyMng_c::mCoin[type]       = stats.mCoin;
++    daPyMng_c::mPlayerMode[type] = stats.mMode;
++    daPyMng_c::mCreateItem[type] = stats.mCreateItem;
++}
++
++Stats_s& getExtraStats(EXTRA_CHARA_e chara) {
++    int index = static_cast<int>(chara) - 1;
++    if (index < 0 || index >= EXTRA_CHARA_COUNT) {
++        index = 0;
++    }
++    return s_extraStats[index];
++}
++
++Stats_s& getStashedStats(PLAYER_TYPE_e type) {
++    int index = static_cast<int>(type);
++    if (index < 0 || index >= CHARACTER_COUNT) {
++        index = 0;
++    }
++    return s_stashedStats[index];
++}
++
++void resetExtraStats() {
++    for (Stats_s& stats : s_extraStats) {
++        stats = defaultStats();
++    }
++}
++
++void changeSkin(PLAYER_TYPE_e type, EXTRA_CHARA_e chara) {
++    int index = static_cast<int>(type);
++    if (index < 0 || index >= CHARACTER_COUNT) {
++        return;
++    }
++    if (getInfo(chara) == nullptr) {
++        chara = EXTRA_CHARA_e::NONE;
++    }
++    EXTRA_CHARA_e old = s_skin[index];
++    if (old == chara) {
++        return;
++    }
++
++    // An extra character can only be on one type: take it off the other one first
++    if (chara != EXTRA_CHARA_e::NONE) {
++        if (PLAYER_TYPE_e other = findCarrier(chara); other != PLAYER_TYPE_e::COUNT) {
++            changeSkin(other, EXTRA_CHARA_e::NONE);
++        }
++    }
++
++    // Store whoever the type carried, then load the new character
++    Stats_s current = readType(type);
++    if (old == EXTRA_CHARA_e::NONE) {
++        s_stashedStats[index] = current;
++    } else {
++        getExtraStats(old) = current;
++    }
++
++    writeType(type, chara == EXTRA_CHARA_e::NONE ? s_stashedStats[index] : getExtraStats(chara));
++    s_skin[index] = chara;
++}
++
+ void clearSkins() {
+-    for (EXTRA_CHARA_e& skin : s_skin) {
+-        skin = EXTRA_CHARA_e::NONE;
++    for (int i = 0; i < CHARACTER_COUNT; i++) {
++        changeSkin(static_cast<PLAYER_TYPE_e>(i), EXTRA_CHARA_e::NONE);
++    }
++}
++
++int getExtraRest(EXTRA_CHARA_e chara) {
++    if (PLAYER_TYPE_e carrier = findCarrier(chara); carrier != PLAYER_TYPE_e::COUNT) {
++        return daPyMng_c::mRest[carrier];
+     }
++    return getExtraStats(chara).mRest;
+ }
+ 
+-PLAYER_TYPE_e findCarrier(EXTRA_CHARA_e chara) {
+-    if (chara == EXTRA_CHARA_e::NONE) {
+-        return PT::COUNT;
++static SaveSlots_s s_saveSlots[SAVE_SLOT_COUNT];
++
++SaveSlots_s& getSaveSlots(int file) {
++    if (file < 0) {
++        file = 0;
+     }
++    return s_saveSlots[file % SAVE_SLOT_COUNT];
++}
++
++void saveStats(dMj2dGame_c* game, int file) {
++    // Every character's own stats: a type carrying an extra one saves its stashed stats, and the
++    // extra one's are what the type has now
+     for (int i = 0; i < CHARACTER_COUNT; i++) {
+-        if (s_skin[i] == chara) {
+-            return static_cast<PT>(i);
++        PLAYER_TYPE_e type = static_cast<PLAYER_TYPE_e>(i);
++        EXTRA_CHARA_e skin = s_skin[i];
++        Stats_s       own  = skin == EXTRA_CHARA_e::NONE ? readType(type) : s_stashedStats[i];
++        game->setPlrMode(i, own.mMode);
++        game->setRest(i, static_cast<u8>(own.mRest));
++        game->setCreateItem(i, own.mCreateItem);
++        game->setCoin(i, static_cast<s8>(own.mCoin));
++        if (skin != EXTRA_CHARA_e::NONE) {
++            getExtraStats(skin) = readType(type);
++        }
++    }
++    SaveSlots_s& slots = getSaveSlots(file);
++    for (int i = 0; i < EXTRA_CHARA_COUNT; i++) {
++        const Stats_s& stats = s_extraStats[i];
++        slots.mLife[i]       = static_cast<u8>(stats.mRest);
++        slots.mCoin[i]       = static_cast<s8>(stats.mCoin);
++        slots.mPowerup[i]    = static_cast<dMj2dGame_c::PLAYER_MODE_u8_e>(stats.mMode);
++        slots.mCreateItem[i] = static_cast<dMj2dGame_c::PLAYER_CREATE_ITEM_u8_e>(stats.mCreateItem);
++    }
++}
++
++void loadStats(int file) {
++    const SaveSlots_s& slots = getSaveSlots(file);
++    for (int i = 0; i < EXTRA_CHARA_COUNT; i++) {
++        Stats_s& stats = s_extraStats[i];
++        if (slots.mLife[i] == 0) {
++            stats = defaultStats();
++            continue;
+         }
++        stats.mRest       = slots.mLife[i];
++        stats.mCoin       = slots.mCoin[i];
++        stats.mMode       = static_cast<PLAYER_MODE_e>(slots.mPowerup[i]);
++        stats.mCreateItem = static_cast<PLAYER_CREATE_ITEM_e>(slots.mCreateItem[i]);
+     }
+-    return PT::COUNT;
+ }
+ 
+ } // namespace dExtraChara
+diff --git a/source/wiimj2d/d_static/d_player_model/d_extra_chara.h b/source/wiimj2d/d_static/d_player_model/d_extra_chara.h
+index c620d53..0b20b0d 100644
+--- a/source/wiimj2d/d_static/d_player_model/d_extra_chara.h
++++ b/source/wiimj2d/d_static/d_player_model/d_extra_chara.h
+@@ -28,6 +28,7 @@ enum class EXTRA_CHARA_e : u8 {
+ 
+ #define EXTRA_CHARA_COUNT (static_cast<int>(EXTRA_CHARA_e::COUNT) - 1)
+ 
++
+ namespace dExtraChara {
+ 
+ enum class Rig_e : u8 {
+@@ -56,9 +57,54 @@ EXTRA_CHARA_e getCharaFromModelType(dPyMdlMng_c::ModelType_e model);
+ 
+ /// The skin of each player type. NONE draws the type's own character.
+ EXTRA_CHARA_e getSkin(PLAYER_TYPE_e type);
++
++/// Sets a skin without touching lives/coins/powerup (used while loading a save).
+ void          setSkin(PLAYER_TYPE_e type, EXTRA_CHARA_e chara);
++
++/// Clears every skin, giving each type back its own lives/coins/powerup.
+ void          clearSkins();
+ 
++/// Each extra character is a slot of its own: lives, coins, powerup and equipment.
++struct Stats_s {
++    int                  mRest;
++    int                  mCoin;
++    PLAYER_MODE_e        mMode;
++    PLAYER_CREATE_ITEM_e mCreateItem;
++};
++
++/// Puts an extra character (or NONE: the type's own character) on a player type. The type's
++/// current lives/coins/powerup are stored with whoever it carried before, and the new
++/// character's are loaded into it.
++void changeSkin(PLAYER_TYPE_e type, EXTRA_CHARA_e chara);
++
++/// The stats of an extra character that is not on any player type, and of a type's own
++/// character while it carries an extra one.
++Stats_s& getExtraStats(EXTRA_CHARA_e chara);
++Stats_s& getStashedStats(PLAYER_TYPE_e type);
++
++/// Every extra character back to the defaults (a new game).
++void resetExtraStats();
++
++/// The lives an extra character has right now (on its carrier, or its own slot).
++int getExtraRest(EXTRA_CHARA_e chara);
++
++/// Each extra character's own lives, coins, powerup and equipment in a save file. Kept outside
++/// dMj2dGame_c (the save buffer has no room); the JSON save stores it with the file.
++/// Lives 0 means never played (starts with the default lives).
++struct SaveSlots_s {
++    u8                                   mLife[EXTRA_CHARA_COUNT];
++    s8                                   mCoin[EXTRA_CHARA_COUNT];
++    dMj2dGame_c::PLAYER_MODE_u8_e        mPowerup[EXTRA_CHARA_COUNT];
++    dMj2dGame_c::PLAYER_CREATE_ITEM_u8_e mCreateItem[EXTRA_CHARA_COUNT];
++};
++
++/// The extra characters' save data of a file (0-2; a quick save shares its file's).
++SaveSlots_s& getSaveSlots(int file);
++
++/// Save data: fills each type's and each extra character's own stats into the game, and back.
++void saveStats(dMj2dGame_c* game, int file);
++void loadStats(int file);
++
+ /// The player type currently carrying an extra character, or COUNT.
+ PLAYER_TYPE_e findCarrier(EXTRA_CHARA_e chara);
+ 
+-- 
+2.50.1 (Apple Git-155)
+

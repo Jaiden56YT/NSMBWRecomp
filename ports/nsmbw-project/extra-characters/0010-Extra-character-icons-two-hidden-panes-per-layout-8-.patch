@@ -1,0 +1,1807 @@
+From 244df4d2664ac09d8f84d0702521ef60f0b0b149 Mon Sep 17 00:00:00 2001
+From: Jaiden Goodwin <jaiden56@Jaidens-Air.lan>
+Date: Thu, 3 Dec 2026 20:37:11 -0500
+Subject: [PATCH 10/20] Extra character icons: two hidden panes per layout (8
+ texture maps each) instead of nine
+
+The character select layout is built once per player on the world map; nine extra panes and
+materials in each copy ran it out of memory.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ ...aracterChangeSelectContents_05.brlyt.json5 | 811 +-----------------
+ .../arc/blyt/gameScene_37.brlyt.json5         | 811 +-----------------
+ .../d_CharacterChangeSelectContents.cpp       |  15 +-
+ .../d_player/d_layouts/d_gamedisplay.cpp      |  14 +-
+ 4 files changed, 105 insertions(+), 1546 deletions(-)
+
+diff --git a/assets/Layout/charaChangeSelectContents/charaChangeSelectContents.arc/arc/blyt/characterChangeSelectContents_05.brlyt.json5 b/assets/Layout/charaChangeSelectContents/charaChangeSelectContents.arc/arc/blyt/characterChangeSelectContents_05.brlyt.json5
+index 9206646..9a7fee2 100644
+--- a/assets/Layout/charaChangeSelectContents/charaChangeSelectContents.arc/arc/blyt/characterChangeSelectContents_05.brlyt.json5
++++ b/assets/Layout/charaChangeSelectContents/charaChangeSelectContents.arc/arc/blyt/characterChangeSelectContents_05.brlyt.json5
+@@ -982,228 +982,39 @@
+                                 "texture index": 6,
+                                 "s": 0,
+                                 "t": 0
+-                            }
+-                        ],
+-                        "texture srts": [
+-                            {
+-                                "translate x": 0.0,
+-                                "translate y": 0.0,
+-                                "rotate": 0.0,
+-                                "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
+-                        ],
+-                        "texture uv gens": [
+-                            {
+-                                "type": 1,
+-                                "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
+-                },
+-                {
+-                    "name": "P_exProf_01",
+-                    "tev color 0 r": 0,
+-                    "tev color 0 g": 0,
+-                    "tev color 0 b": 0,
+-                    "tev color 0 a": 0,
+-                    "tev color 1 r": 255,
+-                    "tev color 1 g": 255,
+-                    "tev color 1 b": 255,
+-                    "tev color 1 a": 255,
+-                    "tev color 2 r": 255,
+-                    "tev color 2 g": 255,
+-                    "tev color 2 b": 255,
+-                    "tev color 2 a": 255,
+-                    "tev k color 0 r": 255,
+-                    "tev k color 0 g": 255,
+-                    "tev k color 0 b": 255,
+-                    "tev k color 0 a": 255,
+-                    "tev k color 1 r": 255,
+-                    "tev k color 1 g": 255,
+-                    "tev k color 1 b": 255,
+-                    "tev k color 1 a": 255,
+-                    "tev k color 2 r": 255,
+-                    "tev k color 2 g": 255,
+-                    "tev k color 2 b": 255,
+-                    "tev k color 2 a": 255,
+-                    "tev k color 3 r": 255,
+-                    "tev k color 3 g": 255,
+-                    "tev k color 3 b": 255,
+-                    "tev k color 3 a": 255,
+-                    "attributes": {
+-                        "texture maps": [
++                            },
+                             {
+                                 "texture index": 7,
+                                 "s": 0,
+                                 "t": 0
+-                            }
+-                        ],
+-                        "texture srts": [
+-                            {
+-                                "translate x": 0.0,
+-                                "translate y": 0.0,
+-                                "rotate": 0.0,
+-                                "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
+-                        ],
+-                        "texture uv gens": [
+-                            {
+-                                "type": 1,
+-                                "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
+-                },
+-                {
+-                    "name": "P_exProf_02",
+-                    "tev color 0 r": 0,
+-                    "tev color 0 g": 0,
+-                    "tev color 0 b": 0,
+-                    "tev color 0 a": 0,
+-                    "tev color 1 r": 255,
+-                    "tev color 1 g": 255,
+-                    "tev color 1 b": 255,
+-                    "tev color 1 a": 255,
+-                    "tev color 2 r": 255,
+-                    "tev color 2 g": 255,
+-                    "tev color 2 b": 255,
+-                    "tev color 2 a": 255,
+-                    "tev k color 0 r": 255,
+-                    "tev k color 0 g": 255,
+-                    "tev k color 0 b": 255,
+-                    "tev k color 0 a": 255,
+-                    "tev k color 1 r": 255,
+-                    "tev k color 1 g": 255,
+-                    "tev k color 1 b": 255,
+-                    "tev k color 1 a": 255,
+-                    "tev k color 2 r": 255,
+-                    "tev k color 2 g": 255,
+-                    "tev k color 2 b": 255,
+-                    "tev k color 2 a": 255,
+-                    "tev k color 3 r": 255,
+-                    "tev k color 3 g": 255,
+-                    "tev k color 3 b": 255,
+-                    "tev k color 3 a": 255,
+-                    "attributes": {
+-                        "texture maps": [
++                            },
+                             {
+                                 "texture index": 8,
+                                 "s": 0,
+                                 "t": 0
+-                            }
+-                        ],
+-                        "texture srts": [
+-                            {
+-                                "translate x": 0.0,
+-                                "translate y": 0.0,
+-                                "rotate": 0.0,
+-                                "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
+-                        ],
+-                        "texture uv gens": [
+-                            {
+-                                "type": 1,
+-                                "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
+-                },
+-                {
+-                    "name": "P_exProf_03",
+-                    "tev color 0 r": 0,
+-                    "tev color 0 g": 0,
+-                    "tev color 0 b": 0,
+-                    "tev color 0 a": 0,
+-                    "tev color 1 r": 255,
+-                    "tev color 1 g": 255,
+-                    "tev color 1 b": 255,
+-                    "tev color 1 a": 255,
+-                    "tev color 2 r": 255,
+-                    "tev color 2 g": 255,
+-                    "tev color 2 b": 255,
+-                    "tev color 2 a": 255,
+-                    "tev k color 0 r": 255,
+-                    "tev k color 0 g": 255,
+-                    "tev k color 0 b": 255,
+-                    "tev k color 0 a": 255,
+-                    "tev k color 1 r": 255,
+-                    "tev k color 1 g": 255,
+-                    "tev k color 1 b": 255,
+-                    "tev k color 1 a": 255,
+-                    "tev k color 2 r": 255,
+-                    "tev k color 2 g": 255,
+-                    "tev k color 2 b": 255,
+-                    "tev k color 2 a": 255,
+-                    "tev k color 3 r": 255,
+-                    "tev k color 3 g": 255,
+-                    "tev k color 3 b": 255,
+-                    "tev k color 3 a": 255,
+-                    "attributes": {
+-                        "texture maps": [
++                            },
+                             {
+                                 "texture index": 9,
+                                 "s": 0,
+                                 "t": 0
+-                            }
+-                        ],
+-                        "texture srts": [
++                            },
+                             {
+-                                "translate x": 0.0,
+-                                "translate y": 0.0,
+-                                "rotate": 0.0,
+-                                "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
+-                        ],
+-                        "texture uv gens": [
++                                "texture index": 10,
++                                "s": 0,
++                                "t": 0
++                            },
+                             {
+-                                "type": 1,
+-                                "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
+-                },
+-                {
+-                    "name": "P_exProf_04",
+-                    "tev color 0 r": 0,
+-                    "tev color 0 g": 0,
+-                    "tev color 0 b": 0,
+-                    "tev color 0 a": 0,
+-                    "tev color 1 r": 255,
+-                    "tev color 1 g": 255,
+-                    "tev color 1 b": 255,
+-                    "tev color 1 a": 255,
+-                    "tev color 2 r": 255,
+-                    "tev color 2 g": 255,
+-                    "tev color 2 b": 255,
+-                    "tev color 2 a": 255,
+-                    "tev k color 0 r": 255,
+-                    "tev k color 0 g": 255,
+-                    "tev k color 0 b": 255,
+-                    "tev k color 0 a": 255,
+-                    "tev k color 1 r": 255,
+-                    "tev k color 1 g": 255,
+-                    "tev k color 1 b": 255,
+-                    "tev k color 1 a": 255,
+-                    "tev k color 2 r": 255,
+-                    "tev k color 2 g": 255,
+-                    "tev k color 2 b": 255,
+-                    "tev k color 2 a": 255,
+-                    "tev k color 3 r": 255,
+-                    "tev k color 3 g": 255,
+-                    "tev k color 3 b": 255,
+-                    "tev k color 3 a": 255,
+-                    "attributes": {
+-                        "texture maps": [
++                                "texture index": 11,
++                                "s": 0,
++                                "t": 0
++                            },
+                             {
+-                                "texture index": 10,
++                                "texture index": 12,
++                                "s": 0,
++                                "t": 0
++                            },
++                            {
++                                "texture index": 13,
+                                 "s": 0,
+                                 "t": 0
+                             }
+@@ -1227,7 +1038,7 @@
+                     }
+                 },
+                 {
+-                    "name": "P_exProf_05",
++                    "name": "P_exProf_01",
+                     "tev color 0 r": 0,
+                     "tev color 0 g": 0,
+                     "tev color 0 b": 0,
+@@ -1259,7 +1070,7 @@
+                     "attributes": {
+                         "texture maps": [
+                             {
+-                                "texture index": 11,
++                                "texture index": 14,
+                                 "s": 0,
+                                 "t": 0
+                             }
+@@ -1281,199 +1092,31 @@
+                             }
+                         ]
+                     }
+-                },
+-                {
+-                    "name": "P_exProf_06",
+-                    "tev color 0 r": 0,
+-                    "tev color 0 g": 0,
+-                    "tev color 0 b": 0,
+-                    "tev color 0 a": 0,
+-                    "tev color 1 r": 255,
+-                    "tev color 1 g": 255,
+-                    "tev color 1 b": 255,
+-                    "tev color 1 a": 255,
+-                    "tev color 2 r": 255,
+-                    "tev color 2 g": 255,
+-                    "tev color 2 b": 255,
+-                    "tev color 2 a": 255,
+-                    "tev k color 0 r": 255,
+-                    "tev k color 0 g": 255,
+-                    "tev k color 0 b": 255,
+-                    "tev k color 0 a": 255,
+-                    "tev k color 1 r": 255,
+-                    "tev k color 1 g": 255,
+-                    "tev k color 1 b": 255,
+-                    "tev k color 1 a": 255,
+-                    "tev k color 2 r": 255,
+-                    "tev k color 2 g": 255,
+-                    "tev k color 2 b": 255,
+-                    "tev k color 2 a": 255,
+-                    "tev k color 3 r": 255,
+-                    "tev k color 3 g": 255,
+-                    "tev k color 3 b": 255,
+-                    "tev k color 3 a": 255,
+-                    "attributes": {
+-                        "texture maps": [
+-                            {
+-                                "texture index": 12,
+-                                "s": 0,
+-                                "t": 0
+-                            }
+-                        ],
+-                        "texture srts": [
+-                            {
+-                                "translate x": 0.0,
+-                                "translate y": 0.0,
+-                                "rotate": 0.0,
+-                                "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
+-                        ],
+-                        "texture uv gens": [
+-                            {
+-                                "type": 1,
+-                                "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
+-                },
+-                {
+-                    "name": "P_exProf_07",
+-                    "tev color 0 r": 0,
+-                    "tev color 0 g": 0,
+-                    "tev color 0 b": 0,
+-                    "tev color 0 a": 0,
+-                    "tev color 1 r": 255,
+-                    "tev color 1 g": 255,
+-                    "tev color 1 b": 255,
+-                    "tev color 1 a": 255,
+-                    "tev color 2 r": 255,
+-                    "tev color 2 g": 255,
+-                    "tev color 2 b": 255,
+-                    "tev color 2 a": 255,
+-                    "tev k color 0 r": 255,
+-                    "tev k color 0 g": 255,
+-                    "tev k color 0 b": 255,
+-                    "tev k color 0 a": 255,
+-                    "tev k color 1 r": 255,
+-                    "tev k color 1 g": 255,
+-                    "tev k color 1 b": 255,
+-                    "tev k color 1 a": 255,
+-                    "tev k color 2 r": 255,
+-                    "tev k color 2 g": 255,
+-                    "tev k color 2 b": 255,
+-                    "tev k color 2 a": 255,
+-                    "tev k color 3 r": 255,
+-                    "tev k color 3 g": 255,
+-                    "tev k color 3 b": 255,
+-                    "tev k color 3 a": 255,
+-                    "attributes": {
+-                        "texture maps": [
+-                            {
+-                                "texture index": 13,
+-                                "s": 0,
+-                                "t": 0
+-                            }
+-                        ],
+-                        "texture srts": [
+-                            {
+-                                "translate x": 0.0,
+-                                "translate y": 0.0,
+-                                "rotate": 0.0,
+-                                "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
+-                        ],
+-                        "texture uv gens": [
+-                            {
+-                                "type": 1,
+-                                "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
+-                },
+-                {
+-                    "name": "P_exProf_08",
+-                    "tev color 0 r": 0,
+-                    "tev color 0 g": 0,
+-                    "tev color 0 b": 0,
+-                    "tev color 0 a": 0,
+-                    "tev color 1 r": 255,
+-                    "tev color 1 g": 255,
+-                    "tev color 1 b": 255,
+-                    "tev color 1 a": 255,
+-                    "tev color 2 r": 255,
+-                    "tev color 2 g": 255,
+-                    "tev color 2 b": 255,
+-                    "tev color 2 a": 255,
+-                    "tev k color 0 r": 255,
+-                    "tev k color 0 g": 255,
+-                    "tev k color 0 b": 255,
+-                    "tev k color 0 a": 255,
+-                    "tev k color 1 r": 255,
+-                    "tev k color 1 g": 255,
+-                    "tev k color 1 b": 255,
+-                    "tev k color 1 a": 255,
+-                    "tev k color 2 r": 255,
+-                    "tev k color 2 g": 255,
+-                    "tev k color 2 b": 255,
+-                    "tev k color 2 a": 255,
+-                    "tev k color 3 r": 255,
+-                    "tev k color 3 g": 255,
+-                    "tev k color 3 b": 255,
+-                    "tev k color 3 a": 255,
+-                    "attributes": {
+-                        "texture maps": [
+-                            {
+-                                "texture index": 14,
+-                                "s": 0,
+-                                "t": 0
+-                            }
+-                        ],
+-                        "texture srts": [
+-                            {
+-                                "translate x": 0.0,
+-                                "translate y": 0.0,
+-                                "rotate": 0.0,
+-                                "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
+-                        ],
+-                        "texture uv gens": [
+-                            {
+-                                "type": 1,
+-                                "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
+-                }
+-            ]
+-        },
+-        {
+-            "magic": "pan1",
+-            "flags": {
+-                "visible": true,
+-                "influenced alpha": false,
+-                "location adjust": false
+-            },
+-            "base position": "center",
+-            "opacity": 255,
+-            "name": "RootPane",
+-            "user data": "",
+-            "translation x": 0.0,
+-            "translation y": 0.0,
+-            "translation z": 0.0,
+-            "rotation x": 0.0,
+-            "rotation y": 0.0,
+-            "rotation z": 0.0,
+-            "scale x": 1.0,
+-            "scale y": 1.0,
+-            "size x": 608.0,
+-            "size y": 456.0,
+-            "children": [
++                }
++            ]
++        },
++        {
++            "magic": "pan1",
++            "flags": {
++                "visible": true,
++                "influenced alpha": false,
++                "location adjust": false
++            },
++            "base position": "center",
++            "opacity": 255,
++            "name": "RootPane",
++            "user data": "",
++            "translation x": 0.0,
++            "translation y": 0.0,
++            "translation z": 0.0,
++            "rotation x": 0.0,
++            "rotation y": 0.0,
++            "rotation z": 0.0,
++            "scale x": 1.0,
++            "scale y": 1.0,
++            "size x": 608.0,
++            "size y": 456.0,
++            "children": [
+                 {
+                     "magic": "pan1",
+                     "flags": {
+@@ -2453,370 +2096,6 @@
+                         }
+                     ],
+                     "children": []
+-                },
+-                {
+-                    "magic": "pic1",
+-                    "flags": {
+-                        "visible": false,
+-                        "influenced alpha": false,
+-                        "location adjust": false
+-                    },
+-                    "base position": "center",
+-                    "opacity": 205,
+-                    "name": "P_exProf_02",
+-                    "user data": "",
+-                    "translation x": -0.0,
+-                    "translation y": -26.0,
+-                    "translation z": 0.0,
+-                    "rotation x": 0.0,
+-                    "rotation y": 0.0,
+-                    "rotation z": 0.0,
+-                    "scale x": 0.6,
+-                    "scale y": 0.6,
+-                    "size x": 150.0,
+-                    "size y": 150.0,
+-                    "vertex color top left r": 255,
+-                    "vertex color top left g": 255,
+-                    "vertex color top left b": 255,
+-                    "vertex color top left a": 255,
+-                    "vertex color top right r": 255,
+-                    "vertex color top right g": 255,
+-                    "vertex color top right b": 255,
+-                    "vertex color top right a": 255,
+-                    "vertex color bottom left r": 255,
+-                    "vertex color bottom left g": 255,
+-                    "vertex color bottom left b": 255,
+-                    "vertex color bottom left a": 255,
+-                    "vertex color bottom right r": 255,
+-                    "vertex color bottom right g": 255,
+-                    "vertex color bottom right b": 255,
+-                    "vertex color bottom right a": 255,
+-                    "material": 18,
+-                    "uv sets": [
+-                        {
+-                            "top left u": 0.0,
+-                            "top left v": 0.0,
+-                            "top right u": 1.0,
+-                            "top right v": 0.0,
+-                            "bottom left u": 0.0,
+-                            "bottom left v": 1.0,
+-                            "bottom right u": 1.0,
+-                            "bottom right v": 1.0
+-                        }
+-                    ],
+-                    "children": []
+-                },
+-                {
+-                    "magic": "pic1",
+-                    "flags": {
+-                        "visible": false,
+-                        "influenced alpha": false,
+-                        "location adjust": false
+-                    },
+-                    "base position": "center",
+-                    "opacity": 205,
+-                    "name": "P_exProf_03",
+-                    "user data": "",
+-                    "translation x": -0.0,
+-                    "translation y": -26.0,
+-                    "translation z": 0.0,
+-                    "rotation x": 0.0,
+-                    "rotation y": 0.0,
+-                    "rotation z": 0.0,
+-                    "scale x": 0.6,
+-                    "scale y": 0.6,
+-                    "size x": 150.0,
+-                    "size y": 150.0,
+-                    "vertex color top left r": 255,
+-                    "vertex color top left g": 255,
+-                    "vertex color top left b": 255,
+-                    "vertex color top left a": 255,
+-                    "vertex color top right r": 255,
+-                    "vertex color top right g": 255,
+-                    "vertex color top right b": 255,
+-                    "vertex color top right a": 255,
+-                    "vertex color bottom left r": 255,
+-                    "vertex color bottom left g": 255,
+-                    "vertex color bottom left b": 255,
+-                    "vertex color bottom left a": 255,
+-                    "vertex color bottom right r": 255,
+-                    "vertex color bottom right g": 255,
+-                    "vertex color bottom right b": 255,
+-                    "vertex color bottom right a": 255,
+-                    "material": 19,
+-                    "uv sets": [
+-                        {
+-                            "top left u": 0.0,
+-                            "top left v": 0.0,
+-                            "top right u": 1.0,
+-                            "top right v": 0.0,
+-                            "bottom left u": 0.0,
+-                            "bottom left v": 1.0,
+-                            "bottom right u": 1.0,
+-                            "bottom right v": 1.0
+-                        }
+-                    ],
+-                    "children": []
+-                },
+-                {
+-                    "magic": "pic1",
+-                    "flags": {
+-                        "visible": false,
+-                        "influenced alpha": false,
+-                        "location adjust": false
+-                    },
+-                    "base position": "center",
+-                    "opacity": 205,
+-                    "name": "P_exProf_04",
+-                    "user data": "",
+-                    "translation x": -0.0,
+-                    "translation y": -26.0,
+-                    "translation z": 0.0,
+-                    "rotation x": 0.0,
+-                    "rotation y": 0.0,
+-                    "rotation z": 0.0,
+-                    "scale x": 0.6,
+-                    "scale y": 0.6,
+-                    "size x": 150.0,
+-                    "size y": 150.0,
+-                    "vertex color top left r": 255,
+-                    "vertex color top left g": 255,
+-                    "vertex color top left b": 255,
+-                    "vertex color top left a": 255,
+-                    "vertex color top right r": 255,
+-                    "vertex color top right g": 255,
+-                    "vertex color top right b": 255,
+-                    "vertex color top right a": 255,
+-                    "vertex color bottom left r": 255,
+-                    "vertex color bottom left g": 255,
+-                    "vertex color bottom left b": 255,
+-                    "vertex color bottom left a": 255,
+-                    "vertex color bottom right r": 255,
+-                    "vertex color bottom right g": 255,
+-                    "vertex color bottom right b": 255,
+-                    "vertex color bottom right a": 255,
+-                    "material": 20,
+-                    "uv sets": [
+-                        {
+-                            "top left u": 0.0,
+-                            "top left v": 0.0,
+-                            "top right u": 1.0,
+-                            "top right v": 0.0,
+-                            "bottom left u": 0.0,
+-                            "bottom left v": 1.0,
+-                            "bottom right u": 1.0,
+-                            "bottom right v": 1.0
+-                        }
+-                    ],
+-                    "children": []
+-                },
+-                {
+-                    "magic": "pic1",
+-                    "flags": {
+-                        "visible": false,
+-                        "influenced alpha": false,
+-                        "location adjust": false
+-                    },
+-                    "base position": "center",
+-                    "opacity": 205,
+-                    "name": "P_exProf_05",
+-                    "user data": "",
+-                    "translation x": -0.0,
+-                    "translation y": -26.0,
+-                    "translation z": 0.0,
+-                    "rotation x": 0.0,
+-                    "rotation y": 0.0,
+-                    "rotation z": 0.0,
+-                    "scale x": 0.6,
+-                    "scale y": 0.6,
+-                    "size x": 150.0,
+-                    "size y": 150.0,
+-                    "vertex color top left r": 255,
+-                    "vertex color top left g": 255,
+-                    "vertex color top left b": 255,
+-                    "vertex color top left a": 255,
+-                    "vertex color top right r": 255,
+-                    "vertex color top right g": 255,
+-                    "vertex color top right b": 255,
+-                    "vertex color top right a": 255,
+-                    "vertex color bottom left r": 255,
+-                    "vertex color bottom left g": 255,
+-                    "vertex color bottom left b": 255,
+-                    "vertex color bottom left a": 255,
+-                    "vertex color bottom right r": 255,
+-                    "vertex color bottom right g": 255,
+-                    "vertex color bottom right b": 255,
+-                    "vertex color bottom right a": 255,
+-                    "material": 21,
+-                    "uv sets": [
+-                        {
+-                            "top left u": 0.0,
+-                            "top left v": 0.0,
+-                            "top right u": 1.0,
+-                            "top right v": 0.0,
+-                            "bottom left u": 0.0,
+-                            "bottom left v": 1.0,
+-                            "bottom right u": 1.0,
+-                            "bottom right v": 1.0
+-                        }
+-                    ],
+-                    "children": []
+-                },
+-                {
+-                    "magic": "pic1",
+-                    "flags": {
+-                        "visible": false,
+-                        "influenced alpha": false,
+-                        "location adjust": false
+-                    },
+-                    "base position": "center",
+-                    "opacity": 205,
+-                    "name": "P_exProf_06",
+-                    "user data": "",
+-                    "translation x": -0.0,
+-                    "translation y": -26.0,
+-                    "translation z": 0.0,
+-                    "rotation x": 0.0,
+-                    "rotation y": 0.0,
+-                    "rotation z": 0.0,
+-                    "scale x": 0.6,
+-                    "scale y": 0.6,
+-                    "size x": 150.0,
+-                    "size y": 150.0,
+-                    "vertex color top left r": 255,
+-                    "vertex color top left g": 255,
+-                    "vertex color top left b": 255,
+-                    "vertex color top left a": 255,
+-                    "vertex color top right r": 255,
+-                    "vertex color top right g": 255,
+-                    "vertex color top right b": 255,
+-                    "vertex color top right a": 255,
+-                    "vertex color bottom left r": 255,
+-                    "vertex color bottom left g": 255,
+-                    "vertex color bottom left b": 255,
+-                    "vertex color bottom left a": 255,
+-                    "vertex color bottom right r": 255,
+-                    "vertex color bottom right g": 255,
+-                    "vertex color bottom right b": 255,
+-                    "vertex color bottom right a": 255,
+-                    "material": 22,
+-                    "uv sets": [
+-                        {
+-                            "top left u": 0.0,
+-                            "top left v": 0.0,
+-                            "top right u": 1.0,
+-                            "top right v": 0.0,
+-                            "bottom left u": 0.0,
+-                            "bottom left v": 1.0,
+-                            "bottom right u": 1.0,
+-                            "bottom right v": 1.0
+-                        }
+-                    ],
+-                    "children": []
+-                },
+-                {
+-                    "magic": "pic1",
+-                    "flags": {
+-                        "visible": false,
+-                        "influenced alpha": false,
+-                        "location adjust": false
+-                    },
+-                    "base position": "center",
+-                    "opacity": 205,
+-                    "name": "P_exProf_07",
+-                    "user data": "",
+-                    "translation x": -0.0,
+-                    "translation y": -26.0,
+-                    "translation z": 0.0,
+-                    "rotation x": 0.0,
+-                    "rotation y": 0.0,
+-                    "rotation z": 0.0,
+-                    "scale x": 0.6,
+-                    "scale y": 0.6,
+-                    "size x": 150.0,
+-                    "size y": 150.0,
+-                    "vertex color top left r": 255,
+-                    "vertex color top left g": 255,
+-                    "vertex color top left b": 255,
+-                    "vertex color top left a": 255,
+-                    "vertex color top right r": 255,
+-                    "vertex color top right g": 255,
+-                    "vertex color top right b": 255,
+-                    "vertex color top right a": 255,
+-                    "vertex color bottom left r": 255,
+-                    "vertex color bottom left g": 255,
+-                    "vertex color bottom left b": 255,
+-                    "vertex color bottom left a": 255,
+-                    "vertex color bottom right r": 255,
+-                    "vertex color bottom right g": 255,
+-                    "vertex color bottom right b": 255,
+-                    "vertex color bottom right a": 255,
+-                    "material": 23,
+-                    "uv sets": [
+-                        {
+-                            "top left u": 0.0,
+-                            "top left v": 0.0,
+-                            "top right u": 1.0,
+-                            "top right v": 0.0,
+-                            "bottom left u": 0.0,
+-                            "bottom left v": 1.0,
+-                            "bottom right u": 1.0,
+-                            "bottom right v": 1.0
+-                        }
+-                    ],
+-                    "children": []
+-                },
+-                {
+-                    "magic": "pic1",
+-                    "flags": {
+-                        "visible": false,
+-                        "influenced alpha": false,
+-                        "location adjust": false
+-                    },
+-                    "base position": "center",
+-                    "opacity": 205,
+-                    "name": "P_exProf_08",
+-                    "user data": "",
+-                    "translation x": -0.0,
+-                    "translation y": -26.0,
+-                    "translation z": 0.0,
+-                    "rotation x": 0.0,
+-                    "rotation y": 0.0,
+-                    "rotation z": 0.0,
+-                    "scale x": 0.6,
+-                    "scale y": 0.6,
+-                    "size x": 150.0,
+-                    "size y": 150.0,
+-                    "vertex color top left r": 255,
+-                    "vertex color top left g": 255,
+-                    "vertex color top left b": 255,
+-                    "vertex color top left a": 255,
+-                    "vertex color top right r": 255,
+-                    "vertex color top right g": 255,
+-                    "vertex color top right b": 255,
+-                    "vertex color top right a": 255,
+-                    "vertex color bottom left r": 255,
+-                    "vertex color bottom left g": 255,
+-                    "vertex color bottom left b": 255,
+-                    "vertex color bottom left a": 255,
+-                    "vertex color bottom right r": 255,
+-                    "vertex color bottom right g": 255,
+-                    "vertex color bottom right b": 255,
+-                    "vertex color bottom right a": 255,
+-                    "material": 24,
+-                    "uv sets": [
+-                        {
+-                            "top left u": 0.0,
+-                            "top left v": 0.0,
+-                            "top right u": 1.0,
+-                            "top right v": 0.0,
+-                            "bottom left u": 0.0,
+-                            "bottom left v": 1.0,
+-                            "bottom right u": 1.0,
+-                            "bottom right v": 1.0
+-                        }
+-                    ],
+-                    "children": []
+                 }
+             ]
+         },
+diff --git a/assets/Layout/gameScene/gameScene.arc/arc/blyt/gameScene_37.brlyt.json5 b/assets/Layout/gameScene/gameScene.arc/arc/blyt/gameScene_37.brlyt.json5
+index 41e4ef8..f275e26 100644
+--- a/assets/Layout/gameScene/gameScene.arc/arc/blyt/gameScene_37.brlyt.json5
++++ b/assets/Layout/gameScene/gameScene.arc/arc/blyt/gameScene_37.brlyt.json5
+@@ -2043,228 +2043,39 @@
+                                 "texture index": 14,
+                                 "s": 0,
+                                 "t": 0
+-                            }
+-                        ],
+-                        "texture srts": [
+-                            {
+-                                "translate x": 0.0,
+-                                "translate y": 0.0,
+-                                "rotate": 0.0,
+-                                "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
+-                        ],
+-                        "texture uv gens": [
+-                            {
+-                                "type": 1,
+-                                "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
+-                },
+-                {
+-                    "name": "P_exIcon_01",
+-                    "tev color 0 r": 0,
+-                    "tev color 0 g": 0,
+-                    "tev color 0 b": 0,
+-                    "tev color 0 a": 0,
+-                    "tev color 1 r": 255,
+-                    "tev color 1 g": 255,
+-                    "tev color 1 b": 255,
+-                    "tev color 1 a": 255,
+-                    "tev color 2 r": 255,
+-                    "tev color 2 g": 255,
+-                    "tev color 2 b": 255,
+-                    "tev color 2 a": 255,
+-                    "tev k color 0 r": 255,
+-                    "tev k color 0 g": 255,
+-                    "tev k color 0 b": 255,
+-                    "tev k color 0 a": 255,
+-                    "tev k color 1 r": 255,
+-                    "tev k color 1 g": 255,
+-                    "tev k color 1 b": 255,
+-                    "tev k color 1 a": 255,
+-                    "tev k color 2 r": 255,
+-                    "tev k color 2 g": 255,
+-                    "tev k color 2 b": 255,
+-                    "tev k color 2 a": 255,
+-                    "tev k color 3 r": 255,
+-                    "tev k color 3 g": 255,
+-                    "tev k color 3 b": 255,
+-                    "tev k color 3 a": 255,
+-                    "attributes": {
+-                        "texture maps": [
++                            },
+                             {
+                                 "texture index": 15,
+                                 "s": 0,
+                                 "t": 0
+-                            }
+-                        ],
+-                        "texture srts": [
+-                            {
+-                                "translate x": 0.0,
+-                                "translate y": 0.0,
+-                                "rotate": 0.0,
+-                                "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
+-                        ],
+-                        "texture uv gens": [
+-                            {
+-                                "type": 1,
+-                                "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
+-                },
+-                {
+-                    "name": "P_exIcon_02",
+-                    "tev color 0 r": 0,
+-                    "tev color 0 g": 0,
+-                    "tev color 0 b": 0,
+-                    "tev color 0 a": 0,
+-                    "tev color 1 r": 255,
+-                    "tev color 1 g": 255,
+-                    "tev color 1 b": 255,
+-                    "tev color 1 a": 255,
+-                    "tev color 2 r": 255,
+-                    "tev color 2 g": 255,
+-                    "tev color 2 b": 255,
+-                    "tev color 2 a": 255,
+-                    "tev k color 0 r": 255,
+-                    "tev k color 0 g": 255,
+-                    "tev k color 0 b": 255,
+-                    "tev k color 0 a": 255,
+-                    "tev k color 1 r": 255,
+-                    "tev k color 1 g": 255,
+-                    "tev k color 1 b": 255,
+-                    "tev k color 1 a": 255,
+-                    "tev k color 2 r": 255,
+-                    "tev k color 2 g": 255,
+-                    "tev k color 2 b": 255,
+-                    "tev k color 2 a": 255,
+-                    "tev k color 3 r": 255,
+-                    "tev k color 3 g": 255,
+-                    "tev k color 3 b": 255,
+-                    "tev k color 3 a": 255,
+-                    "attributes": {
+-                        "texture maps": [
++                            },
+                             {
+                                 "texture index": 16,
+                                 "s": 0,
+                                 "t": 0
+-                            }
+-                        ],
+-                        "texture srts": [
+-                            {
+-                                "translate x": 0.0,
+-                                "translate y": 0.0,
+-                                "rotate": 0.0,
+-                                "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
+-                        ],
+-                        "texture uv gens": [
+-                            {
+-                                "type": 1,
+-                                "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
+-                },
+-                {
+-                    "name": "P_exIcon_03",
+-                    "tev color 0 r": 0,
+-                    "tev color 0 g": 0,
+-                    "tev color 0 b": 0,
+-                    "tev color 0 a": 0,
+-                    "tev color 1 r": 255,
+-                    "tev color 1 g": 255,
+-                    "tev color 1 b": 255,
+-                    "tev color 1 a": 255,
+-                    "tev color 2 r": 255,
+-                    "tev color 2 g": 255,
+-                    "tev color 2 b": 255,
+-                    "tev color 2 a": 255,
+-                    "tev k color 0 r": 255,
+-                    "tev k color 0 g": 255,
+-                    "tev k color 0 b": 255,
+-                    "tev k color 0 a": 255,
+-                    "tev k color 1 r": 255,
+-                    "tev k color 1 g": 255,
+-                    "tev k color 1 b": 255,
+-                    "tev k color 1 a": 255,
+-                    "tev k color 2 r": 255,
+-                    "tev k color 2 g": 255,
+-                    "tev k color 2 b": 255,
+-                    "tev k color 2 a": 255,
+-                    "tev k color 3 r": 255,
+-                    "tev k color 3 g": 255,
+-                    "tev k color 3 b": 255,
+-                    "tev k color 3 a": 255,
+-                    "attributes": {
+-                        "texture maps": [
++                            },
+                             {
+                                 "texture index": 17,
+                                 "s": 0,
+                                 "t": 0
+-                            }
+-                        ],
+-                        "texture srts": [
++                            },
+                             {
+-                                "translate x": 0.0,
+-                                "translate y": 0.0,
+-                                "rotate": 0.0,
+-                                "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
+-                        ],
+-                        "texture uv gens": [
++                                "texture index": 18,
++                                "s": 0,
++                                "t": 0
++                            },
+                             {
+-                                "type": 1,
+-                                "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
+-                },
+-                {
+-                    "name": "P_exIcon_04",
+-                    "tev color 0 r": 0,
+-                    "tev color 0 g": 0,
+-                    "tev color 0 b": 0,
+-                    "tev color 0 a": 0,
+-                    "tev color 1 r": 255,
+-                    "tev color 1 g": 255,
+-                    "tev color 1 b": 255,
+-                    "tev color 1 a": 255,
+-                    "tev color 2 r": 255,
+-                    "tev color 2 g": 255,
+-                    "tev color 2 b": 255,
+-                    "tev color 2 a": 255,
+-                    "tev k color 0 r": 255,
+-                    "tev k color 0 g": 255,
+-                    "tev k color 0 b": 255,
+-                    "tev k color 0 a": 255,
+-                    "tev k color 1 r": 255,
+-                    "tev k color 1 g": 255,
+-                    "tev k color 1 b": 255,
+-                    "tev k color 1 a": 255,
+-                    "tev k color 2 r": 255,
+-                    "tev k color 2 g": 255,
+-                    "tev k color 2 b": 255,
+-                    "tev k color 2 a": 255,
+-                    "tev k color 3 r": 255,
+-                    "tev k color 3 g": 255,
+-                    "tev k color 3 b": 255,
+-                    "tev k color 3 a": 255,
+-                    "attributes": {
+-                        "texture maps": [
++                                "texture index": 19,
++                                "s": 0,
++                                "t": 0
++                            },
+                             {
+-                                "texture index": 18,
++                                "texture index": 20,
++                                "s": 0,
++                                "t": 0
++                            },
++                            {
++                                "texture index": 21,
+                                 "s": 0,
+                                 "t": 0
+                             }
+@@ -2288,7 +2099,7 @@
+                     }
+                 },
+                 {
+-                    "name": "P_exIcon_05",
++                    "name": "P_exIcon_01",
+                     "tev color 0 r": 0,
+                     "tev color 0 g": 0,
+                     "tev color 0 b": 0,
+@@ -2320,7 +2131,7 @@
+                     "attributes": {
+                         "texture maps": [
+                             {
+-                                "texture index": 19,
++                                "texture index": 22,
+                                 "s": 0,
+                                 "t": 0
+                             }
+@@ -2342,199 +2153,31 @@
+                             }
+                         ]
+                     }
+-                },
+-                {
+-                    "name": "P_exIcon_06",
+-                    "tev color 0 r": 0,
+-                    "tev color 0 g": 0,
+-                    "tev color 0 b": 0,
+-                    "tev color 0 a": 0,
+-                    "tev color 1 r": 255,
+-                    "tev color 1 g": 255,
+-                    "tev color 1 b": 255,
+-                    "tev color 1 a": 255,
+-                    "tev color 2 r": 255,
+-                    "tev color 2 g": 255,
+-                    "tev color 2 b": 255,
+-                    "tev color 2 a": 255,
+-                    "tev k color 0 r": 255,
+-                    "tev k color 0 g": 255,
+-                    "tev k color 0 b": 255,
+-                    "tev k color 0 a": 255,
+-                    "tev k color 1 r": 255,
+-                    "tev k color 1 g": 255,
+-                    "tev k color 1 b": 255,
+-                    "tev k color 1 a": 255,
+-                    "tev k color 2 r": 255,
+-                    "tev k color 2 g": 255,
+-                    "tev k color 2 b": 255,
+-                    "tev k color 2 a": 255,
+-                    "tev k color 3 r": 255,
+-                    "tev k color 3 g": 255,
+-                    "tev k color 3 b": 255,
+-                    "tev k color 3 a": 255,
+-                    "attributes": {
+-                        "texture maps": [
+-                            {
+-                                "texture index": 20,
+-                                "s": 0,
+-                                "t": 0
+-                            }
+-                        ],
+-                        "texture srts": [
+-                            {
+-                                "translate x": 0.0,
+-                                "translate y": 0.0,
+-                                "rotate": 0.0,
+-                                "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
+-                        ],
+-                        "texture uv gens": [
+-                            {
+-                                "type": 1,
+-                                "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
+-                },
+-                {
+-                    "name": "P_exIcon_07",
+-                    "tev color 0 r": 0,
+-                    "tev color 0 g": 0,
+-                    "tev color 0 b": 0,
+-                    "tev color 0 a": 0,
+-                    "tev color 1 r": 255,
+-                    "tev color 1 g": 255,
+-                    "tev color 1 b": 255,
+-                    "tev color 1 a": 255,
+-                    "tev color 2 r": 255,
+-                    "tev color 2 g": 255,
+-                    "tev color 2 b": 255,
+-                    "tev color 2 a": 255,
+-                    "tev k color 0 r": 255,
+-                    "tev k color 0 g": 255,
+-                    "tev k color 0 b": 255,
+-                    "tev k color 0 a": 255,
+-                    "tev k color 1 r": 255,
+-                    "tev k color 1 g": 255,
+-                    "tev k color 1 b": 255,
+-                    "tev k color 1 a": 255,
+-                    "tev k color 2 r": 255,
+-                    "tev k color 2 g": 255,
+-                    "tev k color 2 b": 255,
+-                    "tev k color 2 a": 255,
+-                    "tev k color 3 r": 255,
+-                    "tev k color 3 g": 255,
+-                    "tev k color 3 b": 255,
+-                    "tev k color 3 a": 255,
+-                    "attributes": {
+-                        "texture maps": [
+-                            {
+-                                "texture index": 21,
+-                                "s": 0,
+-                                "t": 0
+-                            }
+-                        ],
+-                        "texture srts": [
+-                            {
+-                                "translate x": 0.0,
+-                                "translate y": 0.0,
+-                                "rotate": 0.0,
+-                                "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
+-                        ],
+-                        "texture uv gens": [
+-                            {
+-                                "type": 1,
+-                                "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
+-                },
+-                {
+-                    "name": "P_exIcon_08",
+-                    "tev color 0 r": 0,
+-                    "tev color 0 g": 0,
+-                    "tev color 0 b": 0,
+-                    "tev color 0 a": 0,
+-                    "tev color 1 r": 255,
+-                    "tev color 1 g": 255,
+-                    "tev color 1 b": 255,
+-                    "tev color 1 a": 255,
+-                    "tev color 2 r": 255,
+-                    "tev color 2 g": 255,
+-                    "tev color 2 b": 255,
+-                    "tev color 2 a": 255,
+-                    "tev k color 0 r": 255,
+-                    "tev k color 0 g": 255,
+-                    "tev k color 0 b": 255,
+-                    "tev k color 0 a": 255,
+-                    "tev k color 1 r": 255,
+-                    "tev k color 1 g": 255,
+-                    "tev k color 1 b": 255,
+-                    "tev k color 1 a": 255,
+-                    "tev k color 2 r": 255,
+-                    "tev k color 2 g": 255,
+-                    "tev k color 2 b": 255,
+-                    "tev k color 2 a": 255,
+-                    "tev k color 3 r": 255,
+-                    "tev k color 3 g": 255,
+-                    "tev k color 3 b": 255,
+-                    "tev k color 3 a": 255,
+-                    "attributes": {
+-                        "texture maps": [
+-                            {
+-                                "texture index": 22,
+-                                "s": 0,
+-                                "t": 0
+-                            }
+-                        ],
+-                        "texture srts": [
+-                            {
+-                                "translate x": 0.0,
+-                                "translate y": 0.0,
+-                                "rotate": 0.0,
+-                                "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
+-                        ],
+-                        "texture uv gens": [
+-                            {
+-                                "type": 1,
+-                                "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
+-                }
+-            ]
+-        },
+-        {
+-            "magic": "pan1",
+-            "flags": {
+-                "visible": true,
+-                "influenced alpha": false,
+-                "location adjust": false
+-            },
+-            "base position": "center",
+-            "opacity": 255,
+-            "name": "RootPane",
+-            "user data": "",
+-            "translation x": 0.0,
+-            "translation y": 0.0,
+-            "translation z": 0.0,
+-            "rotation x": 0.0,
+-            "rotation y": 0.0,
+-            "rotation z": 0.0,
+-            "scale x": 1.0,
+-            "scale y": 1.0,
+-            "size x": 608.0,
+-            "size y": 456.0,
+-            "children": [
++                }
++            ]
++        },
++        {
++            "magic": "pan1",
++            "flags": {
++                "visible": true,
++                "influenced alpha": false,
++                "location adjust": false
++            },
++            "base position": "center",
++            "opacity": 255,
++            "name": "RootPane",
++            "user data": "",
++            "translation x": 0.0,
++            "translation y": 0.0,
++            "translation z": 0.0,
++            "rotation x": 0.0,
++            "rotation y": 0.0,
++            "rotation z": 0.0,
++            "scale x": 1.0,
++            "scale y": 1.0,
++            "size x": 608.0,
++            "size y": 456.0,
++            "children": [
+                 {
+                     "magic": "pan1",
+                     "flags": {
+@@ -5267,370 +4910,6 @@
+                         }
+                     ],
+                     "children": []
+-                },
+-                {
+-                    "magic": "pic1",
+-                    "flags": {
+-                        "visible": false,
+-                        "influenced alpha": false,
+-                        "location adjust": false
+-                    },
+-                    "base position": "center",
+-                    "opacity": 255,
+-                    "name": "P_exIcon_02",
+-                    "user data": "",
+-                    "translation x": 300.0,
+-                    "translation y": 1.25,
+-                    "translation z": 0.0,
+-                    "rotation x": 0.0,
+-                    "rotation y": 0.0,
+-                    "rotation z": 0.0,
+-                    "scale x": 0.65,
+-                    "scale y": 0.65,
+-                    "size x": 48.0,
+-                    "size y": 48.0,
+-                    "vertex color top left r": 255,
+-                    "vertex color top left g": 255,
+-                    "vertex color top left b": 255,
+-                    "vertex color top left a": 255,
+-                    "vertex color top right r": 255,
+-                    "vertex color top right g": 255,
+-                    "vertex color top right b": 255,
+-                    "vertex color top right a": 255,
+-                    "vertex color bottom left r": 255,
+-                    "vertex color bottom left g": 255,
+-                    "vertex color bottom left b": 255,
+-                    "vertex color bottom left a": 255,
+-                    "vertex color bottom right r": 255,
+-                    "vertex color bottom right g": 255,
+-                    "vertex color bottom right b": 255,
+-                    "vertex color bottom right a": 255,
+-                    "material": 46,
+-                    "uv sets": [
+-                        {
+-                            "top left u": 0.0,
+-                            "top left v": 0.0,
+-                            "top right u": 1.0,
+-                            "top right v": 0.0,
+-                            "bottom left u": 0.0,
+-                            "bottom left v": 1.0,
+-                            "bottom right u": 1.0,
+-                            "bottom right v": 1.0
+-                        }
+-                    ],
+-                    "children": []
+-                },
+-                {
+-                    "magic": "pic1",
+-                    "flags": {
+-                        "visible": false,
+-                        "influenced alpha": false,
+-                        "location adjust": false
+-                    },
+-                    "base position": "center",
+-                    "opacity": 255,
+-                    "name": "P_exIcon_03",
+-                    "user data": "",
+-                    "translation x": 300.0,
+-                    "translation y": 1.25,
+-                    "translation z": 0.0,
+-                    "rotation x": 0.0,
+-                    "rotation y": 0.0,
+-                    "rotation z": 0.0,
+-                    "scale x": 0.65,
+-                    "scale y": 0.65,
+-                    "size x": 48.0,
+-                    "size y": 48.0,
+-                    "vertex color top left r": 255,
+-                    "vertex color top left g": 255,
+-                    "vertex color top left b": 255,
+-                    "vertex color top left a": 255,
+-                    "vertex color top right r": 255,
+-                    "vertex color top right g": 255,
+-                    "vertex color top right b": 255,
+-                    "vertex color top right a": 255,
+-                    "vertex color bottom left r": 255,
+-                    "vertex color bottom left g": 255,
+-                    "vertex color bottom left b": 255,
+-                    "vertex color bottom left a": 255,
+-                    "vertex color bottom right r": 255,
+-                    "vertex color bottom right g": 255,
+-                    "vertex color bottom right b": 255,
+-                    "vertex color bottom right a": 255,
+-                    "material": 47,
+-                    "uv sets": [
+-                        {
+-                            "top left u": 0.0,
+-                            "top left v": 0.0,
+-                            "top right u": 1.0,
+-                            "top right v": 0.0,
+-                            "bottom left u": 0.0,
+-                            "bottom left v": 1.0,
+-                            "bottom right u": 1.0,
+-                            "bottom right v": 1.0
+-                        }
+-                    ],
+-                    "children": []
+-                },
+-                {
+-                    "magic": "pic1",
+-                    "flags": {
+-                        "visible": false,
+-                        "influenced alpha": false,
+-                        "location adjust": false
+-                    },
+-                    "base position": "center",
+-                    "opacity": 255,
+-                    "name": "P_exIcon_04",
+-                    "user data": "",
+-                    "translation x": 300.0,
+-                    "translation y": 1.25,
+-                    "translation z": 0.0,
+-                    "rotation x": 0.0,
+-                    "rotation y": 0.0,
+-                    "rotation z": 0.0,
+-                    "scale x": 0.65,
+-                    "scale y": 0.65,
+-                    "size x": 48.0,
+-                    "size y": 48.0,
+-                    "vertex color top left r": 255,
+-                    "vertex color top left g": 255,
+-                    "vertex color top left b": 255,
+-                    "vertex color top left a": 255,
+-                    "vertex color top right r": 255,
+-                    "vertex color top right g": 255,
+-                    "vertex color top right b": 255,
+-                    "vertex color top right a": 255,
+-                    "vertex color bottom left r": 255,
+-                    "vertex color bottom left g": 255,
+-                    "vertex color bottom left b": 255,
+-                    "vertex color bottom left a": 255,
+-                    "vertex color bottom right r": 255,
+-                    "vertex color bottom right g": 255,
+-                    "vertex color bottom right b": 255,
+-                    "vertex color bottom right a": 255,
+-                    "material": 48,
+-                    "uv sets": [
+-                        {
+-                            "top left u": 0.0,
+-                            "top left v": 0.0,
+-                            "top right u": 1.0,
+-                            "top right v": 0.0,
+-                            "bottom left u": 0.0,
+-                            "bottom left v": 1.0,
+-                            "bottom right u": 1.0,
+-                            "bottom right v": 1.0
+-                        }
+-                    ],
+-                    "children": []
+-                },
+-                {
+-                    "magic": "pic1",
+-                    "flags": {
+-                        "visible": false,
+-                        "influenced alpha": false,
+-                        "location adjust": false
+-                    },
+-                    "base position": "center",
+-                    "opacity": 255,
+-                    "name": "P_exIcon_05",
+-                    "user data": "",
+-                    "translation x": 300.0,
+-                    "translation y": 1.25,
+-                    "translation z": 0.0,
+-                    "rotation x": 0.0,
+-                    "rotation y": 0.0,
+-                    "rotation z": 0.0,
+-                    "scale x": 0.65,
+-                    "scale y": 0.65,
+-                    "size x": 48.0,
+-                    "size y": 48.0,
+-                    "vertex color top left r": 255,
+-                    "vertex color top left g": 255,
+-                    "vertex color top left b": 255,
+-                    "vertex color top left a": 255,
+-                    "vertex color top right r": 255,
+-                    "vertex color top right g": 255,
+-                    "vertex color top right b": 255,
+-                    "vertex color top right a": 255,
+-                    "vertex color bottom left r": 255,
+-                    "vertex color bottom left g": 255,
+-                    "vertex color bottom left b": 255,
+-                    "vertex color bottom left a": 255,
+-                    "vertex color bottom right r": 255,
+-                    "vertex color bottom right g": 255,
+-                    "vertex color bottom right b": 255,
+-                    "vertex color bottom right a": 255,
+-                    "material": 49,
+-                    "uv sets": [
+-                        {
+-                            "top left u": 0.0,
+-                            "top left v": 0.0,
+-                            "top right u": 1.0,
+-                            "top right v": 0.0,
+-                            "bottom left u": 0.0,
+-                            "bottom left v": 1.0,
+-                            "bottom right u": 1.0,
+-                            "bottom right v": 1.0
+-                        }
+-                    ],
+-                    "children": []
+-                },
+-                {
+-                    "magic": "pic1",
+-                    "flags": {
+-                        "visible": false,
+-                        "influenced alpha": false,
+-                        "location adjust": false
+-                    },
+-                    "base position": "center",
+-                    "opacity": 255,
+-                    "name": "P_exIcon_06",
+-                    "user data": "",
+-                    "translation x": 300.0,
+-                    "translation y": 1.25,
+-                    "translation z": 0.0,
+-                    "rotation x": 0.0,
+-                    "rotation y": 0.0,
+-                    "rotation z": 0.0,
+-                    "scale x": 0.65,
+-                    "scale y": 0.65,
+-                    "size x": 48.0,
+-                    "size y": 48.0,
+-                    "vertex color top left r": 255,
+-                    "vertex color top left g": 255,
+-                    "vertex color top left b": 255,
+-                    "vertex color top left a": 255,
+-                    "vertex color top right r": 255,
+-                    "vertex color top right g": 255,
+-                    "vertex color top right b": 255,
+-                    "vertex color top right a": 255,
+-                    "vertex color bottom left r": 255,
+-                    "vertex color bottom left g": 255,
+-                    "vertex color bottom left b": 255,
+-                    "vertex color bottom left a": 255,
+-                    "vertex color bottom right r": 255,
+-                    "vertex color bottom right g": 255,
+-                    "vertex color bottom right b": 255,
+-                    "vertex color bottom right a": 255,
+-                    "material": 50,
+-                    "uv sets": [
+-                        {
+-                            "top left u": 0.0,
+-                            "top left v": 0.0,
+-                            "top right u": 1.0,
+-                            "top right v": 0.0,
+-                            "bottom left u": 0.0,
+-                            "bottom left v": 1.0,
+-                            "bottom right u": 1.0,
+-                            "bottom right v": 1.0
+-                        }
+-                    ],
+-                    "children": []
+-                },
+-                {
+-                    "magic": "pic1",
+-                    "flags": {
+-                        "visible": false,
+-                        "influenced alpha": false,
+-                        "location adjust": false
+-                    },
+-                    "base position": "center",
+-                    "opacity": 255,
+-                    "name": "P_exIcon_07",
+-                    "user data": "",
+-                    "translation x": 300.0,
+-                    "translation y": 1.25,
+-                    "translation z": 0.0,
+-                    "rotation x": 0.0,
+-                    "rotation y": 0.0,
+-                    "rotation z": 0.0,
+-                    "scale x": 0.65,
+-                    "scale y": 0.65,
+-                    "size x": 48.0,
+-                    "size y": 48.0,
+-                    "vertex color top left r": 255,
+-                    "vertex color top left g": 255,
+-                    "vertex color top left b": 255,
+-                    "vertex color top left a": 255,
+-                    "vertex color top right r": 255,
+-                    "vertex color top right g": 255,
+-                    "vertex color top right b": 255,
+-                    "vertex color top right a": 255,
+-                    "vertex color bottom left r": 255,
+-                    "vertex color bottom left g": 255,
+-                    "vertex color bottom left b": 255,
+-                    "vertex color bottom left a": 255,
+-                    "vertex color bottom right r": 255,
+-                    "vertex color bottom right g": 255,
+-                    "vertex color bottom right b": 255,
+-                    "vertex color bottom right a": 255,
+-                    "material": 51,
+-                    "uv sets": [
+-                        {
+-                            "top left u": 0.0,
+-                            "top left v": 0.0,
+-                            "top right u": 1.0,
+-                            "top right v": 0.0,
+-                            "bottom left u": 0.0,
+-                            "bottom left v": 1.0,
+-                            "bottom right u": 1.0,
+-                            "bottom right v": 1.0
+-                        }
+-                    ],
+-                    "children": []
+-                },
+-                {
+-                    "magic": "pic1",
+-                    "flags": {
+-                        "visible": false,
+-                        "influenced alpha": false,
+-                        "location adjust": false
+-                    },
+-                    "base position": "center",
+-                    "opacity": 255,
+-                    "name": "P_exIcon_08",
+-                    "user data": "",
+-                    "translation x": 300.0,
+-                    "translation y": 1.25,
+-                    "translation z": 0.0,
+-                    "rotation x": 0.0,
+-                    "rotation y": 0.0,
+-                    "rotation z": 0.0,
+-                    "scale x": 0.65,
+-                    "scale y": 0.65,
+-                    "size x": 48.0,
+-                    "size y": 48.0,
+-                    "vertex color top left r": 255,
+-                    "vertex color top left g": 255,
+-                    "vertex color top left b": 255,
+-                    "vertex color top left a": 255,
+-                    "vertex color top right r": 255,
+-                    "vertex color top right g": 255,
+-                    "vertex color top right b": 255,
+-                    "vertex color top right a": 255,
+-                    "vertex color bottom left r": 255,
+-                    "vertex color bottom left g": 255,
+-                    "vertex color bottom left b": 255,
+-                    "vertex color bottom left a": 255,
+-                    "vertex color bottom right r": 255,
+-                    "vertex color bottom right g": 255,
+-                    "vertex color bottom right b": 255,
+-                    "vertex color bottom right a": 255,
+-                    "material": 52,
+-                    "uv sets": [
+-                        {
+-                            "top left u": 0.0,
+-                            "top left v": 0.0,
+-                            "top right u": 1.0,
+-                            "top right v": 0.0,
+-                            "bottom left u": 0.0,
+-                            "bottom left v": 1.0,
+-                            "bottom right u": 1.0,
+-                            "bottom right v": 1.0
+-                        }
+-                    ],
+-                    "children": []
+                 }
+             ]
+         },
+diff --git a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.cpp b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.cpp
+index b091114..18b9bab 100644
+--- a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.cpp
++++ b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.cpp
+@@ -108,16 +108,17 @@ void dCharacterChangeSelectContents_c::setExtraPortrait(
+ }
+ 
+ void dCharacterChangeSelectContents_c::loadExtraPortraits() {
+-    static constexpr const char* l_names[] = {
+-        "P_exProf_00", "P_exProf_01", "P_exProf_02", "P_exProf_03", "P_exProf_04",
+-        "P_exProf_05", "P_exProf_06", "P_exProf_07", "P_exProf_08",
++    // Textures 0-7 on P_exProf_00, 8 on P_exProf_01 (one material, several texture maps)
++    nw4r::lyt::Pane* panes[2] = {
++        mpRootPane->FindPaneByName("P_exProf_00", true),
++        mpRootPane->FindPaneByName("P_exProf_01", true)
+     };
+-    static_assert(std::size(l_names) == EXTRA_CHARA_COUNT);
+     for (int i = 0; i < EXTRA_CHARA_COUNT; i++) {
+-        nw4r::lyt::Pane* pane   = mpRootPane->FindPaneByName(l_names[i], true);
+-        l_extraPortraitValid[i] = pane != nullptr && pane->GetMaterial() != nullptr;
++        nw4r::lyt::Pane* pane   = panes[i / 8];
++        l_extraPortraitValid[i] = pane != nullptr && pane->GetMaterial() != nullptr &&
++                                  pane->GetMaterial()->GetTextureNum() > static_cast<u8>(i % 8);
+         if (l_extraPortraitValid[i]) {
+-            l_extraPortrait[i] = *pane->GetMaterial()->GetTexturePtr(0);
++            l_extraPortrait[i] = *pane->GetMaterial()->GetTexturePtr(i % 8);
+         }
+     }
+     for (int side = 0; side < 2; side++) {
+diff --git a/source/wiimj2d/d_player/d_layouts/d_gamedisplay.cpp b/source/wiimj2d/d_player/d_layouts/d_gamedisplay.cpp
+index 49663e1..917c9ec 100644
+--- a/source/wiimj2d/d_player/d_layouts/d_gamedisplay.cpp
++++ b/source/wiimj2d/d_player/d_layouts/d_gamedisplay.cpp
+@@ -354,16 +354,16 @@ static bool              l_extraIconValid[EXTRA_CHARA_COUNT];
+ void dGameDisplay_c::loadExtraIcons(
+     nw4r::lyt::Pane* root
+ ) {
+-    static constexpr const char* l_names[] = {
+-        "P_exIcon_00", "P_exIcon_01", "P_exIcon_02", "P_exIcon_03", "P_exIcon_04",
+-        "P_exIcon_05", "P_exIcon_06", "P_exIcon_07", "P_exIcon_08",
++    // Textures 0-7 on P_exIcon_00, 8 on P_exIcon_01 (one material, several texture maps)
++    nw4r::lyt::Pane* panes[2] = {
++        root->FindPaneByName("P_exIcon_00", true), root->FindPaneByName("P_exIcon_01", true)
+     };
+-    static_assert(std::size(l_names) == EXTRA_CHARA_COUNT);
+     for (int i = 0; i < EXTRA_CHARA_COUNT; i++) {
+-        nw4r::lyt::Pane* pane = root->FindPaneByName(l_names[i], true);
+-        l_extraIconValid[i]   = pane != nullptr && pane->GetMaterial() != nullptr;
++        nw4r::lyt::Pane* pane = panes[i / 8];
++        l_extraIconValid[i]   = pane != nullptr && pane->GetMaterial() != nullptr &&
++                              pane->GetMaterial()->GetTextureNum() > static_cast<u8>(i % 8);
+         if (l_extraIconValid[i]) {
+-            l_extraIconTexMap[i] = *pane->GetMaterial()->GetTexturePtr(0);
++            l_extraIconTexMap[i] = *pane->GetMaterial()->GetTexturePtr(i % 8);
+         }
+     }
+ }
+-- 
+2.50.1 (Apple Git-155)
+

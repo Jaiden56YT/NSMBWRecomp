@@ -1,0 +1,55 @@
+From 86db1042b6f49332399abab57adec4b5dc928790 Mon Sep 17 00:00:00 2001
+From: Jaiden Goodwin <jaiden56@Jaidens-Air.lan>
+Date: Thu, 3 Dec 2026 21:45:56 -0500
+Subject: [PATCH 13/20] Extra character icons: ReplaceImage in place on the
+ material's texture
+
+Doing it on a TexMap copy on the stack tripped the stack protector.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../d_bases/d_layouts/d_CharacterChangeSelectContents.cpp | 8 +++-----
+ source/wiimj2d/d_player/d_layouts/d_gamedisplay.cpp       | 7 ++++---
+ 2 files changed, 7 insertions(+), 8 deletions(-)
+
+diff --git a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.cpp b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.cpp
+index 0da1a71..d82a060 100644
+--- a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.cpp
++++ b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.cpp
+@@ -97,12 +97,10 @@ void dCharacterChangeSelectContents_c::setExtraPortrait(
+     if (material == nullptr) {
+         return;
+     }
++    // ReplaceImage in place: the game's TexMap code works on the material's own storage
++    material->SetTexture(0, mBlueToadTexMap[side]);
+     if (TPLPalette* portrait = dExtraChara::getIcon(static_cast<EXTRA_CHARA_e>(extra + 1), true)) {
+-        nw4r::lyt::TexMap texMap = mBlueToadTexMap[side];
+-        texMap.ReplaceImage(portrait, 0);
+-        material->SetTexture(0, texMap);
+-    } else {
+-        material->SetTexture(0, mBlueToadTexMap[side]);
++        material->GetTexturePtr(0)->ReplaceImage(portrait, 0);
+     }
+     dGameCom::LayoutDispNumber(rest, 2, mpaTextBoxes[side], false);
+ }
+diff --git a/source/wiimj2d/d_player/d_layouts/d_gamedisplay.cpp b/source/wiimj2d/d_player/d_layouts/d_gamedisplay.cpp
+index 606a532..ae3ea96 100644
+--- a/source/wiimj2d/d_player/d_layouts/d_gamedisplay.cpp
++++ b/source/wiimj2d/d_player/d_layouts/d_gamedisplay.cpp
+@@ -386,9 +386,10 @@ void dGameDisplay_c::RestDispSetup() {
+         if (TPLPalette* icon = dExtraChara::getIcon(
+                 dExtraChara::getSkin(static_cast<PLAYER_TYPE_e>(player)), false
+             )) {
+-            nw4r::lyt::TexMap texMap = mpaTexMap[charaIndex];
+-            texMap.ReplaceImage(icon, 0);
+-            mpaPictures[cPlayerPictureIndex[player]]->GetMaterial()->SetTexture(0, texMap);
++            // ReplaceImage in place (the material's texture was set just above)
++            mpaPictures[cPlayerPictureIndex[player]]->GetMaterial()->GetTexturePtr(0)->ReplaceImage(
++                icon, 0
++            );
+         }
+ 
+         nw4r::lyt::Size size = maIconSize[charaIndex];
+-- 
+2.50.1 (Apple Git-155)
+

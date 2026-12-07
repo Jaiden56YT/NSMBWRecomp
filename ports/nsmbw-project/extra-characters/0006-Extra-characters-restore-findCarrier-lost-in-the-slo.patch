@@ -1,0 +1,37 @@
+From 77a2233faa1ce9b29fe85601c55d8f6640d80be8 Mon Sep 17 00:00:00 2001
+From: Jaiden Goodwin <jaiden56@Jaidens-Air.lan>
+Date: Thu, 3 Dec 2026 19:27:55 -0500
+Subject: [PATCH 06/20] Extra characters: restore findCarrier (lost in the slot
+ rewrite)
+
+make_rel only warns about the undefined symbol, which left every call branching to itself.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../d_static/d_player_model/d_extra_chara.cpp        | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp b/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
+index c0ad96b..490e3e7 100644
+--- a/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
++++ b/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
+@@ -211,4 +211,16 @@ void loadStats(int file) {
+     }
+ }
+ 
++PLAYER_TYPE_e findCarrier(EXTRA_CHARA_e chara) {
++    if (chara == EXTRA_CHARA_e::NONE) {
++        return PT::COUNT;
++    }
++    for (int i = 0; i < CHARACTER_COUNT; i++) {
++        if (s_skin[i] == chara) {
++            return static_cast<PT>(i);
++        }
++    }
++    return PT::COUNT;
++}
++
+ } // namespace dExtraChara
+-- 
+2.50.1 (Apple Git-155)
+

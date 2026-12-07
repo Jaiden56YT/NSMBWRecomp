@@ -1,0 +1,81 @@
+From 2fe951817e87e8dc8e446f94d150e230866359d0 Mon Sep 17 00:00:00 2001
+From: Jaiden Goodwin <jaiden56@Jaidens-Air.lan>
+Date: Thu, 3 Dec 2026 21:30:33 -0500
+Subject: [PATCH 12/20] Extra character icons: bind the TPLs ourselves (the
+ game's TPLBind crashed at boot)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ source/revolution/tpl.h                       |  4 ---
+ .../d_static/d_player_model/d_extra_chara.cpp | 35 +++++++++++++++++--
+ 2 files changed, 32 insertions(+), 7 deletions(-)
+
+diff --git a/source/revolution/tpl.h b/source/revolution/tpl.h
+index 803fd02..c3f8cf4 100644
+--- a/source/revolution/tpl.h
++++ b/source/revolution/tpl.h
+@@ -5,8 +5,4 @@ EXTERN_C_START
+ struct TPLPalette;
+ struct TPLDescriptor;
+ 
+-/* 0x802281D0 */
+-[[nsmbw(0x802281D0)]]
+-void TPLBind(TPLPalette* pal);
+-
+ EXTERN_C_END
+diff --git a/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp b/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
+index 4028987..85a6a89 100644
+--- a/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
++++ b/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
+@@ -227,6 +227,37 @@ PLAYER_TYPE_e findCarrier(EXTRA_CHARA_e chara) {
+ 
+ static TPLPalette* s_icons[EXTRA_CHARA_COUNT][2];
+ 
++// What TPLBind does: the file's offsets become pointers (palette -> descriptors -> headers -> data)
++static TPLPalette* bindTpl(void* data) {
++    u8*  base  = static_cast<u8*>(data);
++    u32* words = static_cast<u32*>(data);
++    if (words[0] != 0x0020AF30) {
++        return nullptr;
++    }
++    u32 count = words[1];
++    u32 table = words[2];
++    if (table >= 0x80000000) {
++        return static_cast<TPLPalette*>(data); // already bound
++    }
++    words[2] = reinterpret_cast<u32>(base + table);
++    u32* descs = reinterpret_cast<u32*>(base + table);
++    for (u32 i = 0; i < count; i++) {
++        u32 header = descs[i * 2];
++        u32 clut   = descs[i * 2 + 1];
++        if (header != 0) {
++            descs[i * 2] = reinterpret_cast<u32>(base + header);
++            u32* h       = reinterpret_cast<u32*>(base + header);
++            h[2]         = reinterpret_cast<u32>(base + h[2]); // image data (after h, w, format)
++        }
++        if (clut != 0) {
++            descs[i * 2 + 1] = reinterpret_cast<u32>(base + clut);
++            u32* c           = reinterpret_cast<u32*>(base + clut);
++            c[2]             = reinterpret_cast<u32>(base + c[2]); // palette data
++        }
++    }
++    return static_cast<TPLPalette*>(data);
++}
++
+ void loadIcons() {
+     static constexpr const char* l_paths[EXTRA_CHARA_COUNT][2] = {
+         {"/ExChara/hud_sonic.tpl", "/ExChara/prof_sonic.tpl"},
+@@ -251,9 +282,7 @@ void loadIcons() {
+             if (data == nullptr) {
+                 continue;
+             }
+-            TPLPalette* pal = static_cast<TPLPalette*>(data);
+-            TPLBind(pal);
+-            s_icons[i][k] = pal;
++            s_icons[i][k] = bindTpl(data);
+         }
+     }
+ }
+-- 
+2.50.1 (Apple Git-155)
+

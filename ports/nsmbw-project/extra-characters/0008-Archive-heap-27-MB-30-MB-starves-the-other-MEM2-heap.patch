@@ -1,0 +1,31 @@
+From 2b607ad20b7d0b5035ce6eff6332be5e0a85d9a4 Mon Sep 17 00:00:00 2001
+From: Jaiden Goodwin <jaiden56@Jaidens-Air.lan>
+Date: Thu, 3 Dec 2026 20:00:12 -0500
+Subject: [PATCH 08/20] Archive heap 27 MB (30 MB starves the other MEM2 heaps
+ at boot)
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ riivolution/mkwcat-nsmbw.xml | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/riivolution/mkwcat-nsmbw.xml b/riivolution/mkwcat-nsmbw.xml
+index 4a1a82e..86f42e1 100644
+--- a/riivolution/mkwcat-nsmbw.xml
++++ b/riivolution/mkwcat-nsmbw.xml
+@@ -164,10 +164,10 @@
+         <!-- CN -->
+         <memory offset="0x8032D348" value="800047E0" original="8015CF30"/>
+         <!--
+-            Memory patch: Archive heap 18 MB -> 30 MB (NSMBWRecomp: room for the extra
++            Memory patch: Archive heap 18 MB -> 27 MB (NSMBWRecomp: room for the extra
+             characters' models, Object/Ex*.arc). US only; dSystem heap setup, lis r3,0x120.
+         -->
+-        <memory offset="0x800E4994" value="3C6001E0" original="3C600120"/>
++        <memory offset="0x800E4994" value="3C6001B0" original="3C600120"/>
+         <!--
+             Memory patch: Enforce wait for custom module loader
+         -->
+-- 
+2.50.1 (Apple Git-155)
+

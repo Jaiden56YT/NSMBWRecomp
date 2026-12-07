@@ -1,0 +1,33 @@
+From 64172eb056ea96d6d2e86f9ab7b3353d021bfdeb Mon Sep 17 00:00:00 2001
+From: Jaiden Goodwin <jaiden56@Jaidens-Air.lan>
+Date: Thu, 3 Dec 2026 22:00:14 -0500
+Subject: [PATCH 14/20] Character select lives: LayoutDispNumber values off the
+ stack
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../d_bases/d_layouts/d_CharacterChangeSelectContents.cpp | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.cpp b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.cpp
+index d82a060..d4f664f 100644
+--- a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.cpp
++++ b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.cpp
+@@ -102,7 +102,13 @@ void dCharacterChangeSelectContents_c::setExtraPortrait(
+     if (TPLPalette* portrait = dExtraChara::getIcon(static_cast<EXTRA_CHARA_e>(extra + 1), true)) {
+         material->GetTexturePtr(0)->ReplaceImage(portrait, 0);
+     }
+-    dGameCom::LayoutDispNumber(rest, 2, mpaTextBoxes[side], false);
++    // The game's LayoutDispNumber writes past the value it is given: keep it off the stack (the
++    // stack protector caught it), as the game's own callers pass globals and members
++    static int l_value[4];
++    static int l_digits[4];
++    l_value[0]  = rest;
++    l_digits[0] = 2;
++    dGameCom::LayoutDispNumber(l_value[0], l_digits[0], mpaTextBoxes[side], false);
+ }
+ 
+ void dCharacterChangeSelectContents_c::loadExtraPortraits() {
+-- 
+2.50.1 (Apple Git-155)
+

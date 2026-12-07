@@ -1,0 +1,49 @@
+From da074dac2a3df4c8a1d52f224c23f131e2635726 Mon Sep 17 00:00:00 2001
+From: Jaiden Goodwin <jaiden56@Jaidens-Air.lan>
+Date: Thu, 3 Dec 2026 17:42:59 -0500
+Subject: [PATCH 03/20] Extra characters: select starts on the saved skin;
+ Rosalina/Daisy frames swapped
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../d_bases/d_layouts/d_CharacterChangeSelectBase.cpp     | 8 ++++++++
+ source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp  | 4 ++--
+ 2 files changed, 10 insertions(+), 2 deletions(-)
+
+diff --git a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.cpp b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.cpp
+index 820e6c9..8e016ee 100644
+--- a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.cpp
++++ b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.cpp
+@@ -301,6 +301,14 @@ void dCharacterChangeSelectBase_c::resetIndicator() {
+ [[nsmbw(0x8076FEE0)]]
+ void dCharacterChangeSelectBase_c::readyContents() {
+     mOption = 4 - mPlayerNo;
++    // NSMBWRecomp: start on the extra character this player's default type carries (from the
++    // save), so confirming right away keeps it instead of switching back
++    if (mPlayerNo >= 0 && mPlayerNo < CHARACTER_COUNT) {
++        PLAYER_TYPE_e type = dMj2dGame_c::scDefaultPlayerTypes[mPlayerNo];
++        if (dExtraChara::getSkin(type) != EXTRA_CHARA_e::NONE) {
++            mOption = getBaseFromCharacter(type);
++        }
++    }
+     mp0x278->SetVisible(true);
+     mp0x27C->SetVisible(false);
+     calcContentsIcon(0, mOption);
+diff --git a/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp b/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
+index ec0109f..8d3102f 100644
+--- a/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
++++ b/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
+@@ -15,8 +15,8 @@ static const Info_s s_info[EXTRA_CHARA_COUNT] = {
+     {"Rayman",     "ExRayman",       nullptr,       Rig_e::MARIO,    MT::MODEL_MARIO,       PT::MARIO},
+     {"Wario",      "ExWarioWaluigi", "ExWWAnm",     Rig_e::KINOPIO,  MT::MODEL_TOAD_YELLOW, PT::YELLOW_TOAD},
+     {"Waluigi",    "ExWarioWaluigi", "ExWWAnm",     Rig_e::KINOPIO,  MT::MODEL_TOAD_BLUE,   PT::BLUE_TOAD},
+-    {"Rosalina",   "ExRosaDaisy",    "ExRDAnm",     Rig_e::KINOPIO,  MT::MODEL_TOAD_BLUE,   PT::BLUE_TOAD},
+-    {"Daisy",      "ExRosaDaisy",    "ExRDAnm",     Rig_e::KINOPIO,  MT::MODEL_TOAD_YELLOW, PT::YELLOW_TOAD},
++    {"Rosalina",   "ExRosaDaisy",    "ExRDAnm",     Rig_e::KINOPIO,  MT::MODEL_TOAD_YELLOW, PT::BLUE_TOAD},
++    {"Daisy",      "ExRosaDaisy",    "ExRDAnm",     Rig_e::KINOPIO,  MT::MODEL_TOAD_BLUE,   PT::YELLOW_TOAD},
+     {"Toadsworth", "ExToadsworth",   nullptr,       Rig_e::KINOPIO,  MT::MODEL_TOAD_BLACK,  PT::BLACK_TOAD},
+     {"Toadella",   "ExToadella",     nullptr,       Rig_e::KINOPICO, MT::MODEL_TOADETTE_PURPLE, PT::PURPLE_TOADETTE},
+ };
+-- 
+2.50.1 (Apple Git-155)
+

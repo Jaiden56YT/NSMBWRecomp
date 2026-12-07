@@ -1,0 +1,32 @@
+From 81fa95db0ba3dfeb1074d711673a6b077186c983 Mon Sep 17 00:00:00 2001
+From: Jaiden Goodwin <jaiden56@Jaidens-Air.lan>
+Date: Thu, 3 Dec 2026 17:11:01 -0500
+Subject: [PATCH 02/20] Riivolution: archive heap 18 MB -> 26 MB (US) for the
+ extra characters' models
+
+Without it dScCrsin_c hangs loading the default object resources.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ riivolution/mkwcat-nsmbw.xml | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/riivolution/mkwcat-nsmbw.xml b/riivolution/mkwcat-nsmbw.xml
+index 7209318..4fe2d2e 100644
+--- a/riivolution/mkwcat-nsmbw.xml
++++ b/riivolution/mkwcat-nsmbw.xml
+@@ -163,6 +163,11 @@
+         <memory offset="0x80333218" value="800047E0" original="8015C060"/>
+         <!-- CN -->
+         <memory offset="0x8032D348" value="800047E0" original="8015CF30"/>
++        <!--
++            Memory patch: Archive heap 18 MB -> 26 MB (NSMBWRecomp: room for the extra
++            characters' models, Object/Ex*.arc). US only; dSystem heap setup, lis r3,0x120.
++        -->
++        <memory offset="0x800E4994" value="3C6001A0" original="3C600120"/>
+         <!--
+             Memory patch: Enforce wait for custom module loader
+         -->
+-- 
+2.50.1 (Apple Git-155)
+

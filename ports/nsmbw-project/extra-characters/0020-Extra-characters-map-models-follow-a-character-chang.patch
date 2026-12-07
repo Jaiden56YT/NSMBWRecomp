@@ -1,0 +1,234 @@
+From 31eb8537f579f0a04336051254c85a9e419efdda Mon Sep 17 00:00:00 2001
+From: Jaiden Goodwin <jaiden56@Jaidens-MacBook-Air.local>
+Date: Sat, 5 Dec 2026 15:49:04 -0500
+Subject: [PATCH 20/20] Extra characters: map models follow a character change,
+ level-intro and continue icons
+
+- World map sub players rebuild their model when their player type's skin changes (a
+  character picked from the map menu kept the old Mario/Toad model).
+- dExtraChara::replaceIcons puts an extra character's icon on the character icon pictures
+  under a pane; used by the level intro (preGame) and the continue screen.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../d_bases/d_a_wm/d_a_wm_SubPlayer.cpp       | 35 +++++++++++++++++++
+ .../wiimj2d/d_bases/d_a_wm/d_a_wm_SubPlayer.h |  4 +++
+ .../wiimj2d/d_bases/d_a_wm/d_a_wm_player.cpp  |  7 ++++
+ .../wiimj2d/d_bases/d_layouts/d_Continue.cpp  |  4 +++
+ .../wiimj2d/d_bases/d_layouts/d_PreGame.cpp   |  4 +++
+ .../d_static/d_player_model/d_extra_chara.cpp | 28 +++++++++++++++
+ .../d_static/d_player_model/d_extra_chara.h   |  5 +++
+ 7 files changed, 87 insertions(+)
+
+diff --git a/source/wiimj2d/d_bases/d_a_wm/d_a_wm_SubPlayer.cpp b/source/wiimj2d/d_bases/d_a_wm/d_a_wm_SubPlayer.cpp
+index 8d1eeaf..d3c6bae 100644
+--- a/source/wiimj2d/d_bases/d_a_wm/d_a_wm_SubPlayer.cpp
++++ b/source/wiimj2d/d_bases/d_a_wm/d_a_wm_SubPlayer.cpp
+@@ -23,9 +23,18 @@ EXTERN_REPL(
+     fBase_c::PACK_RESULT_e daWmSubPlayer_c::createSubPlayer()
+ );
+ 
++// NSMBWRecomp: the model each sub player was last built with. A player type's skin (extra
++// character) can change on the map (Menu > number of players), after the model was built.
++static dPyMdlMng_c::ModelType_e s_subPlayerModel[16];
++
++static PLAYER_TYPE_e subPlayerType(int playerNo) {
++    return dMj2dGame_c::scDefaultPlayerTypes[playerNo % PLAYER_COUNT];
++}
++
+ [[nsmbw(0x808EB220)]]
+ fBase_c::PACK_RESULT_e daWmSubPlayer_c::create() {
+     createSubPlayer();
++    s_subPlayerModel[getPlayerNo()] = daPyMng_c::getPlayerTypeModelType(subPlayerType(getPlayerNo()));
+ 
+     mNodeTrail.alloc(16, mHeap::g_gameHeaps[0]);
+ 
+@@ -108,6 +117,32 @@ UNDEF_808eb884:;
+ /* 808EB8CC 4E800020 */  blr;
+ );
+ 
++bool daWmSubPlayer_c::syncModel() {
++    int                      no   = getPlayerNo();
++    PLAYER_TYPE_e            type = subPlayerType(no);
++    dPyMdlMng_c::ModelType_e want = daPyMng_c::getPlayerTypeModelType(type);
++    if (mModelManager != nullptr && s_subPlayerModel[no] == want) {
++        return false;
++    }
++
++    dPyMdlBase_c* old = mModelManager != nullptr ? mModelManager->mModel : nullptr;
++    delete mModelManager;
++    mModelManager = new dPyMdlMng_c(want);
++    mModelManager->create(
++        static_cast<u8>(no), static_cast<u8>(daPyMng_c::mPlayerMode[type]),
++        static_cast<dPyMdlMng_c::SceneType_c>(1)
++    );
++    mModelManager->mModel->setAnm(0, 1.0f, 0.0f, 0.0f);
++    s_subPlayerModel[no] = want;
++
++    // Player 1's model is the same model as its sub player's
++    if (daWmPlayer_c* player = daWmPlayer_c::ms_instance;
++        player != nullptr && player->mModelManager.mModel == old) {
++        player->mModelManager.mModel = mModelManager->mModel;
++    }
++    return true;
++}
++
+ [[nsmbw(0x808EDC40)]]
+ void daWmSubPlayer_c::setWalkSpeed(f32 speed);
+ 
+diff --git a/source/wiimj2d/d_bases/d_a_wm/d_a_wm_SubPlayer.h b/source/wiimj2d/d_bases/d_a_wm/d_a_wm_SubPlayer.h
+index 08880a0..b3b5531 100644
+--- a/source/wiimj2d/d_bases/d_a_wm/d_a_wm_SubPlayer.h
++++ b/source/wiimj2d/d_bases/d_a_wm/d_a_wm_SubPlayer.h
+@@ -151,6 +151,10 @@ public:
+ 
+     bool isPastAheadPlayer(float& distToNextNode);
+ 
++    /// NSMBWRecomp: rebuilds the model if its player type now draws another character (an extra
++    /// character picked on the map). Returns whether it did.
++    bool syncModel();
++
+ public:
+     // Static Methods
+     // ^^^^^^
+diff --git a/source/wiimj2d/d_bases/d_a_wm/d_a_wm_player.cpp b/source/wiimj2d/d_bases/d_a_wm/d_a_wm_player.cpp
+index 0f3d26b..9261327 100644
+--- a/source/wiimj2d/d_bases/d_a_wm/d_a_wm_player.cpp
++++ b/source/wiimj2d/d_bases/d_a_wm/d_a_wm_player.cpp
+@@ -161,6 +161,10 @@ void daWmPlayer_c::PlayerEntryUpdate() {
+ 
+     for (daWmSubPlayer_c* player = GetSubPlayer(); player; player = player->Next()) {
+         player->mp0x294 = &dWmLib::sc_0x8031D6B4;
++        // NSMBWRecomp: a character picked on the map may need another model
++        if (player->syncModel() && player->isPlayerType(daPyMng_c::mPlayerType[0])) {
++            mModelManager.mModel = player->mModelManager->mModel;
++        }
+     }
+ }
+ 
+@@ -181,6 +185,9 @@ void daWmPlayer_c::updateSubPlayerModel(
+         return;
+     }
+ 
++    // NSMBWRecomp: a character picked on the map may need another model
++    player->syncModel();
++
+     dPyMdlBase_c* model = player->mModelManager->mModel;
+ 
+     if (daPyMng_c::mPlayerType[0] == type) {
+diff --git a/source/wiimj2d/d_bases/d_layouts/d_Continue.cpp b/source/wiimj2d/d_bases/d_layouts/d_Continue.cpp
+index 26a6477..5d1321a 100644
+--- a/source/wiimj2d/d_bases/d_layouts/d_Continue.cpp
++++ b/source/wiimj2d/d_bases/d_layouts/d_Continue.cpp
+@@ -3,6 +3,8 @@
+ 
+ #include "d_Continue.h"
+ 
++#include "d_extra_chara.h"
++
+ #include "SndAudioMgr.h"
+ #include "SndID.h"
+ #include "d_a_player_manager.h"
+@@ -272,6 +274,8 @@ void dContinue_c::setPlayerInfo() {
+         nw4r::lyt::Pane* dateFile = mpNDateFile[i];
+         if (isActive && (mRestNum[i] < 1)) {
+             dateFile->SetVisible(true);
++            // NSMBWRecomp: a type carrying an extra character shows that character's icon
++            dExtraChara::replaceIcons(dateFile, static_cast<PLAYER_TYPE_e>(i));
+             mMustRevive[i] = true;
+             mPlayCount += 1;
+         } else {
+diff --git a/source/wiimj2d/d_bases/d_layouts/d_PreGame.cpp b/source/wiimj2d/d_bases/d_layouts/d_PreGame.cpp
+index 9ba467a..37a800a 100644
+--- a/source/wiimj2d/d_bases/d_layouts/d_PreGame.cpp
++++ b/source/wiimj2d/d_bases/d_layouts/d_PreGame.cpp
+@@ -5,6 +5,8 @@
+ 
+ #include "d_PreGame.h"
+ 
++#include "d_extra_chara.h"
++
+ #include "d_a_player_manager.h"
+ #include "d_game_common.h"
+ #include "d_info.h"
+@@ -402,6 +404,8 @@ void dPreGame_c::Phase0_Init() {
+                 }
+                 pane->SetTranslate(fixPos);
+                 pane->SetVisible(true);
++                // NSMBWRecomp: a type carrying an extra character shows that character's icon
++                dExtraChara::replaceIcons(pane, static_cast<PLAYER_TYPE_e>(type));
+             }
+ 
+             if (type < 4 && battCount < 4 && daPyMng_c::mPlayerEntry[type]) {
+diff --git a/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp b/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
+index a982c73..ca865f5 100644
+--- a/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
++++ b/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
+@@ -7,6 +7,8 @@
+ #include "m_dvd.h"
+ #include "m_heap.h"
+ #include "sound/SndObjectPlayer.h"
++#include <cstring>
++#include <nw4r/lyt/Material.h>
+ 
+ namespace dExtraChara {
+ 
+@@ -296,6 +298,32 @@ TPLPalette* getIcon(EXTRA_CHARA_e chara, bool portrait) {
+     return s_icons[index][portrait ? 1 : 0];
+ }
+ 
++int replaceIcons(nw4r::lyt::Pane* pane, PLAYER_TYPE_e type) {
++    TPLPalette* icon = getIcon(getSkin(type), false);
++    if (pane == nullptr || icon == nullptr) {
++        return 0;
++    }
++
++    // Icon pictures are P_ panes named after a character (P_marioIcon_00, P_kinopico_12,
++    // P_player05_01, ...); text boxes (T_) and frames (P_base_00, P_circleBase_00) are not
++    int         count = 0;
++    const char* name  = pane->GetName();
++    if (name[0] == 'P' && name[1] == '_' && !std::strstr(name, "ase") && !std::strstr(name, "ircle") &&
++        (std::strstr(name, "mario") || std::strstr(name, "luigi") || std::strstr(name, "kinopi") ||
++         std::strstr(name, "player") || std::strstr(name, "Icon") || std::strstr(name, "yoshi"))) {
++        if (nw4r::lyt::Material* mat = pane->GetMaterial();
++            mat != nullptr && mat->GetTextureNum() > 0) {
++            mat->GetTexturePtr(0)->ReplaceImage(icon, 0);
++            count++;
++        }
++    }
++    auto* children = pane->GetChildList();
++    for (auto it = children->GetBeginIter(); it != children->GetEndIter(); ++it) {
++        count += replaceIcons(&*it, type);
++    }
++    return count;
++}
++
+ int getCharaVoiceIndex(EXTRA_CHARA_e chara) {
+     // Characters whose pack came with voices (made into banks of their own, see SndAudioMgr)
+     switch (chara) {
+diff --git a/source/wiimj2d/d_static/d_player_model/d_extra_chara.h b/source/wiimj2d/d_static/d_player_model/d_extra_chara.h
+index bd0f0b2..0f8caea 100644
+--- a/source/wiimj2d/d_static/d_player_model/d_extra_chara.h
++++ b/source/wiimj2d/d_static/d_player_model/d_extra_chara.h
+@@ -11,6 +11,7 @@
+ 
+ #include "d_mj2d_game.h"
+ #include "d_player_model_manager.h"
++#include <nw4r/lyt/Pane.h>
+ #include <revolution/tpl.h>
+ 
+ enum class EXTRA_CHARA_e : u8 {
+@@ -114,6 +115,10 @@ void loadIcons();
+ /// nw4r::lyt::TexMap::ReplaceImage; nullptr if missing.
+ TPLPalette* getIcon(EXTRA_CHARA_e chara, bool portrait);
+ 
++/// Puts the icon of the extra character a type carries on every icon picture (P_ pane) in a
++/// pane and its children. Nothing when the type carries none. Returns the pictures changed.
++int replaceIcons(nw4r::lyt::Pane* pane, PLAYER_TYPE_e type);
++
+ /// The voice set (SndObjctPly::PLAYER_SOUND_INDEX_e) of an extra character with a voice of its
+ /// own, or -1 (it uses its look-alike's voice).
+ int getCharaVoiceIndex(EXTRA_CHARA_e chara);
+-- 
+2.50.1 (Apple Git-155)
+

@@ -1,0 +1,281 @@
+From ffc9a467c579e20a4789c076d6dec59f50001df1 Mon Sep 17 00:00:00 2001
+From: Jaiden Goodwin <jaiden56@Jaidens-Air.lan>
+Date: Fri, 4 Dec 2026 04:21:39 -0500
+Subject: [PATCH 19/20] Extra characters: their own P_rcha, and the select
+ screen 2D model follows the skin
+
+- The Rosalina & Daisy and Wario & Waluigi packs each came with a P_rcha (the animations every
+  rig shares) made for their models: dress and skirt bones (without them Rosalina and Daisy
+  T-pose) and a 1.7x kinopio_all_root scale (without it big Wario and Waluigi stay Toad-sized).
+  They load as ExRDCom / ExWWCom (not committed). dPlayerMdl_c::loadResFiles (PAL 0x800D33E0,
+  US 0x800D32F0) asks dPyMdlMng_c::getCommonAnmResName for the archive.
+- da2DPlayer_c::syncModel rebuilds the select screen model when the player type now draws
+  another model (a skin set from the save before the screen was built kept the old one).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ assets/CMakeLists.txt                         |  2 ++
+ .../d_bases/d_a_wm/d_a_wm_2DPlayer.cpp        | 18 +++++++++++++-
+ .../wiimj2d/d_bases/d_a_wm/d_a_wm_2DPlayer.h  |  3 +++
+ .../d_layouts/d_CharacterChangeSelectBase.cpp |  7 +++---
+ source/wiimj2d/d_bases/d_scenes/d_s_crsin.cpp |  2 ++
+ .../d_static/d_player_model/d_extra_chara.cpp | 24 +++++++++----------
+ .../d_static/d_player_model/d_extra_chara.h   |  1 +
+ .../d_player_model/d_player_model.cpp         | 13 ++++++++++
+ .../d_static/d_player_model/d_player_model.h  |  3 +++
+ .../d_player_model/d_player_model_manager.cpp | 20 ++++++++++++++--
+ .../d_player_model/d_player_model_manager.h   |  4 ++++
+ 11 files changed, 79 insertions(+), 18 deletions(-)
+
+diff --git a/assets/CMakeLists.txt b/assets/CMakeLists.txt
+index 0b3133e..0a39d2d 100644
+--- a/assets/CMakeLists.txt
++++ b/assets/CMakeLists.txt
+@@ -113,8 +113,10 @@ set(DVD_FILES
+     Object/ExRayman.arc/g3d/model.brres
+     Object/ExWarioWaluigi.arc/g3d/model.brres
+     Object/ExWWAnm.arc/g3d/model.brres
++    Object/ExWWCom.arc/g3d/model.brres
+     Object/ExRosaDaisy.arc/g3d/model.brres
+     Object/ExRDAnm.arc/g3d/model.brres
++    Object/ExRDCom.arc/g3d/model.brres
+     Object/ExToadsworth.arc/g3d/model.brres
+     Object/ExToadella.arc/g3d/model.brres
+     Object/koopa.arc/g3d/koopa.brres
+diff --git a/source/wiimj2d/d_bases/d_a_wm/d_a_wm_2DPlayer.cpp b/source/wiimj2d/d_bases/d_a_wm/d_a_wm_2DPlayer.cpp
+index 6bcc49a..3cbfd8a 100644
+--- a/source/wiimj2d/d_bases/d_a_wm/d_a_wm_2DPlayer.cpp
++++ b/source/wiimj2d/d_bases/d_a_wm/d_a_wm_2DPlayer.cpp
+@@ -20,17 +20,33 @@ void da2DPlayer_c::calcPlayer() {
+     FUN_808C6EE0(0);
+ }
+ 
++// NSMBWRecomp: the model each player type's 2D player was last built with (its skin can change
++// after that, e.g. when a save is loaded)
++static dPyMdlMng_c::ModelType_e s_loadedModel[PLAYER_COUNT];
++
+ [[nsmbw(0x808C5990)]]
+ void da2DPlayer_c::loadPlayer() {
+     u32 id    = mParam & 0xF;
+     mPowerup  = daPyMng_c::mPlayerMode[static_cast<PLAYER_TYPE_e>(id)];
+ 
+-    mModelMng = new dPyMdlMng_c(daPyMng_c::getPlayerTypeModelType(static_cast<PLAYER_TYPE_e>(id)));
++    dPyMdlMng_c::ModelType_e modelType =
++        daPyMng_c::getPlayerTypeModelType(static_cast<PLAYER_TYPE_e>(id));
++    s_loadedModel[id % PLAYER_COUNT] = modelType;
++    mModelMng                        = new dPyMdlMng_c(modelType);
+     mModelMng->create(id, static_cast<u8>(mPowerup), dPyMdlMng_c::SceneType_c::SCENE_TYPE_2);
+ 
+     mModelMng->mModel->setAnm(0, 1.2, 10.0, 0.0);
+ }
+ 
++void da2DPlayer_c::syncModel() {
++    u32 id = mParam & 0xF;
++    if (mModelMng == nullptr ||
++        s_loadedModel[id % PLAYER_COUNT] !=
++            daPyMng_c::getPlayerTypeModelType(static_cast<PLAYER_TYPE_e>(id))) {
++        reloadModel();
++    }
++}
++
+ void da2DPlayer_c::reloadModel() {
+     if (mModelMng != nullptr) {
+         delete mModelMng;
+diff --git a/source/wiimj2d/d_bases/d_a_wm/d_a_wm_2DPlayer.h b/source/wiimj2d/d_bases/d_a_wm/d_a_wm_2DPlayer.h
+index 3e1aaeb..894ebbd 100644
+--- a/source/wiimj2d/d_bases/d_a_wm/d_a_wm_2DPlayer.h
++++ b/source/wiimj2d/d_bases/d_a_wm/d_a_wm_2DPlayer.h
+@@ -23,6 +23,9 @@ public:
+     // NSMBWRecomp: rebuild the model after the player type's skin changed (d_extra_chara.h)
+     void reloadModel();
+ 
++    /// NSMBWRecomp: rebuilds the model if the player type now draws another one (a skin).
++    void syncModel();
++
+     /* 0x808C6EE0 */
+     void FUN_808C6EE0(int);
+ 
+diff --git a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.cpp b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.cpp
+index 60ac565..55f6809 100644
+--- a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.cpp
++++ b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.cpp
+@@ -311,9 +311,10 @@ void dCharacterChangeSelectBase_c::initDecidedCharacter() {
+     // Each extra character has its own lives, coins and powerup: changeSkin swaps them in
+     if (dExtraChara::getSkin(type) != skin) {
+         dExtraChara::changeSkin(type, skin);
+-        if (da2DPlayer_c* player = mp2DPlayer[type]) {
+-            player->reloadModel();
+-        }
++    }
++    // Also when the skin was set before this screen (from the save): the model may be older
++    if (da2DPlayer_c* player = mp2DPlayer[type]) {
++        player->syncModel();
+     }
+ 
+     mDecidedCharacter = type;
+diff --git a/source/wiimj2d/d_bases/d_scenes/d_s_crsin.cpp b/source/wiimj2d/d_bases/d_scenes/d_s_crsin.cpp
+index 4b89d23..cfe3ac3 100644
+--- a/source/wiimj2d/d_bases/d_scenes/d_s_crsin.cpp
++++ b/source/wiimj2d/d_bases/d_scenes/d_s_crsin.cpp
+@@ -69,8 +69,10 @@ int dScCrsin_c::loadDefaultObjectResPhase() {
+         "ExRayman",
+         "ExWarioWaluigi",
+         "ExWWAnm",
++        "ExWWCom",
+         "ExRosaDaisy",
+         "ExRDAnm",
++        "ExRDCom",
+         "ExToadsworth",
+         "ExToadella",
+     };
+diff --git a/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp b/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
+index 48cc744..a982c73 100644
+--- a/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
++++ b/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
+@@ -14,21 +14,21 @@ using MT = dPyMdlMng_c::ModelType_e;
+ using PT = PLAYER_TYPE_e;
+ 
+ static const Info_s s_info[EXTRA_CHARA_COUNT] = {
+-    // name        resource          animations     rig              base model             icon
+-    {"Sonic",      "ExSonic",        nullptr,       Rig_e::MARIO,    MT::MODEL_MARIO,       PT::MARIO},
+-    {"Shadow",     "ExShadow",       nullptr,       Rig_e::MARIO,    MT::MODEL_MARIO,       PT::MARIO},
+-    {"Rayman",     "ExRayman",       nullptr,       Rig_e::MARIO,    MT::MODEL_MARIO,       PT::MARIO},
+-    {"Wario",      "ExWarioWaluigi", "ExWWAnm",     Rig_e::KINOPIO,  MT::MODEL_TOAD_YELLOW, PT::YELLOW_TOAD},
+-    {"Waluigi",    "ExWarioWaluigi", "ExWWAnm",     Rig_e::KINOPIO,  MT::MODEL_TOAD_BLUE,   PT::BLUE_TOAD},
+-    {"Rosalina",   "ExRosaDaisy",    "ExRDAnm",     Rig_e::KINOPIO,  MT::MODEL_TOAD_YELLOW, PT::BLUE_TOAD},
+-    {"Daisy",      "ExRosaDaisy",    "ExRDAnm",     Rig_e::KINOPIO,  MT::MODEL_TOAD_BLUE,   PT::YELLOW_TOAD},
+-    {"Toadsworth", "ExToadsworth",   nullptr,       Rig_e::KINOPIO,  MT::MODEL_TOAD_BLACK,  PT::BLACK_TOAD},
+-    {"Toadella",   "ExToadella",     nullptr,       Rig_e::KINOPICO, MT::MODEL_TOADETTE_PURPLE, PT::PURPLE_TOADETTE},
++    // name        resource          animations  common anims  rig              base model             icon
++    {"Sonic",      "ExSonic",        nullptr,    nullptr,      Rig_e::MARIO,    MT::MODEL_MARIO,       PT::MARIO},
++    {"Shadow",     "ExShadow",       nullptr,    nullptr,      Rig_e::MARIO,    MT::MODEL_MARIO,       PT::MARIO},
++    {"Rayman",     "ExRayman",       nullptr,    nullptr,      Rig_e::MARIO,    MT::MODEL_MARIO,       PT::MARIO},
++    {"Wario",      "ExWarioWaluigi", "ExWWAnm",  "ExWWCom",    Rig_e::KINOPIO,  MT::MODEL_TOAD_YELLOW, PT::YELLOW_TOAD},
++    {"Waluigi",    "ExWarioWaluigi", "ExWWAnm",  "ExWWCom",    Rig_e::KINOPIO,  MT::MODEL_TOAD_BLUE,   PT::BLUE_TOAD},
++    {"Rosalina",   "ExRosaDaisy",    "ExRDAnm",  "ExRDCom",    Rig_e::KINOPIO,  MT::MODEL_TOAD_YELLOW, PT::BLUE_TOAD},
++    {"Daisy",      "ExRosaDaisy",    "ExRDAnm",  "ExRDCom",    Rig_e::KINOPIO,  MT::MODEL_TOAD_BLUE,   PT::YELLOW_TOAD},
++    {"Toadsworth", "ExToadsworth",   nullptr,    nullptr,      Rig_e::KINOPIO,  MT::MODEL_TOAD_BLACK,  PT::BLACK_TOAD},
++    {"Toadella",   "ExToadella",     nullptr,    nullptr,      Rig_e::KINOPICO, MT::MODEL_TOADETTE_PURPLE, PT::PURPLE_TOADETTE},
+ };
+ 
+ const char* const s_resNames[] = {
+-    "ExSonic", "ExShadow", "ExRayman", "ExWarioWaluigi", "ExWWAnm",
+-    "ExRosaDaisy", "ExRDAnm", "ExToadsworth", "ExToadella",
++    "ExSonic", "ExShadow", "ExRayman", "ExWarioWaluigi", "ExWWAnm", "ExWWCom",
++    "ExRosaDaisy", "ExRDAnm", "ExRDCom", "ExToadsworth", "ExToadella",
+ };
+ const int s_resNameCount = sizeof(s_resNames) / sizeof(s_resNames[0]);
+ 
+diff --git a/source/wiimj2d/d_static/d_player_model/d_extra_chara.h b/source/wiimj2d/d_static/d_player_model/d_extra_chara.h
+index 354e559..bd0f0b2 100644
+--- a/source/wiimj2d/d_static/d_player_model/d_extra_chara.h
++++ b/source/wiimj2d/d_static/d_player_model/d_extra_chara.h
+@@ -42,6 +42,7 @@ struct Info_s {
+     const char*              mName;
+     const char*              mResName;
+     const char*              mAnmResName; // nullptr: the rig's own animations
++    const char*              mCommonAnmResName; // nullptr: P_rcha (the animations every rig shares)
+     Rig_e                    mRig;
+     dPyMdlMng_c::ModelType_e mBaseModel;  // colour/texture-frame base (also mCharaID)
+     PLAYER_TYPE_e            mIconType;   // icons and HUD colour
+diff --git a/source/wiimj2d/d_static/d_player_model/d_player_model.cpp b/source/wiimj2d/d_static/d_player_model/d_player_model.cpp
+index 812f9e5..b18d07a 100644
+--- a/source/wiimj2d/d_static/d_player_model/d_player_model.cpp
++++ b/source/wiimj2d/d_static/d_player_model/d_player_model.cpp
+@@ -3,6 +3,9 @@
+ 
+ #include "d_player_model.h"
+ 
++#include "d_player_model_manager.h"
++#include "d_resource_mng.h"
++
+ [[nsmbw(0x800D2EC0)]]
+ dPlayerMdl_c::dPlayerMdl_c(u8 index);
+ 
+@@ -14,6 +17,16 @@ dPlayerMdl_c::~dPlayerMdl_c();
+ [[nsmbw(0x800D3300)]]
+ void dPlayerMdl_c::createModel();
+ 
++// NSMBWRecomp: loads the model and animation archives (US 0x800D32F0). An extra character can
++// bring its own P_rcha (bones the original lacks: Rosalina's dress, Wario's body scale).
++[[nsmbw(0x800D33E0)]]
++void dPlayerMdl_c::loadResFiles() {
++    dRes_c& res        = dResMng_c::m_instance->mRes;
++    mModelResFile      = res.getRes(mpModelData->mResName, "g3d/model.brres");
++    mCommonAnimResFile = res.getRes(dPyMdlMng_c::getCommonAnmResName(mpModelData), "g3d/model.brres");
++    mAnimResFile       = res.getRes(mpModelData->mAnmResName, "g3d/model.brres");
++}
++
+ /* VT+0xB4 */
+ [[nsmbw(0x800D3360)]]
+ float dPlayerMdl_c::VT_0xB4();
+diff --git a/source/wiimj2d/d_static/d_player_model/d_player_model.h b/source/wiimj2d/d_static/d_player_model/d_player_model.h
+index 466dbf7..138d9fb 100644
+--- a/source/wiimj2d/d_static/d_player_model/d_player_model.h
++++ b/source/wiimj2d/d_static/d_player_model/d_player_model.h
+@@ -60,6 +60,9 @@ public:
+ 
+     /* VT+0x10 0x800D3300 */
+     virtual void createModel() override;
++
++    /* 0x800D33E0 @unofficial: loads mModelResFile, mCommonAnimResFile and mAnimResFile */
++    void loadResFiles();
+     /* VT+0x14 0x800D3370 */
+     virtual void initialize() override;
+     /* VT+0x18 0x800D3990 */
+diff --git a/source/wiimj2d/d_static/d_player_model/d_player_model_manager.cpp b/source/wiimj2d/d_static/d_player_model/d_player_model_manager.cpp
+index 2ccf39b..24b7b8b 100644
+--- a/source/wiimj2d/d_static/d_player_model/d_player_model_manager.cpp
++++ b/source/wiimj2d/d_static/d_player_model/d_player_model_manager.cpp
+@@ -50,6 +50,23 @@ void dPyMdlMng_c::construct(
+     }
+ }
+ 
++// NSMBWRecomp: the model data of each extra character (its rig's, with its own resource names)
++static dPlayerMdl_c::ModelData l_extraData[EXTRA_CHARA_COUNT];
++
++const char* dPyMdlMng_c::getCommonAnmResName(
++    const void* modelData
++) {
++    const auto* data  = static_cast<const dPlayerMdl_c::ModelData*>(modelData);
++    int         index = static_cast<int>(data - l_extraData);
++    if (index >= 0 && index < EXTRA_CHARA_COUNT) {
++        const dExtraChara::Info_s* info = dExtraChara::getInfo(static_cast<EXTRA_CHARA_e>(index + 1));
++        if (info != nullptr && info->mCommonAnmResName != nullptr) {
++            return info->mCommonAnmResName;
++        }
++    }
++    return "P_rcha";
++}
++
+ // NSMBWRecomp: an extra character is its rig's model class, built for its base model (so colour
+ // and texture-frame logic keeps working), with the resource names swapped for its own archive.
+ dPyMdlBase_c* dPyMdlMng_c::constructExtra(
+@@ -78,8 +95,7 @@ dPyMdlBase_c* dPyMdlMng_c::constructExtra(
+         return nullptr;
+     }
+ 
+-    static dPlayerMdl_c::ModelData l_extraData[EXTRA_CHARA_COUNT];
+-    dPlayerMdl_c::ModelData&       data = l_extraData[static_cast<int>(chara) - 1];
++    dPlayerMdl_c::ModelData& data = l_extraData[static_cast<int>(chara) - 1];
+     data                                = *model->mpModelData;
+     data.mResName                       = info->mResName;
+     if (info->mAnmResName != nullptr) {
+diff --git a/source/wiimj2d/d_static/d_player_model/d_player_model_manager.h b/source/wiimj2d/d_static/d_player_model/d_player_model_manager.h
+index 3b66fef..9582de6 100644
+--- a/source/wiimj2d/d_static/d_player_model/d_player_model_manager.h
++++ b/source/wiimj2d/d_static/d_player_model/d_player_model_manager.h
+@@ -72,6 +72,10 @@ public:
+     // NSMBWRecomp: builds an extra character's model (see d_extra_chara.h)
+     dPyMdlBase_c* constructExtra(ModelType_e modelType);
+ 
++    /// NSMBWRecomp: the archive of the animations all rigs share (P_rcha), or an extra
++    /// character's own version of it.
++    static const char* getCommonAnmResName(const void* modelData); // a dPlayerMdl_c::ModelData
++
+     /* 0x800D6EE0 */
+     void create(u8 index, u8 playerMode, SceneType_c sceneType);
+ 
+-- 
+2.50.1 (Apple Git-155)
+

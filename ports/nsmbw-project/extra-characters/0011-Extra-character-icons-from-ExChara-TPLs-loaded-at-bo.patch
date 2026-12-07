@@ -1,0 +1,4228 @@
+From e2b446dd0106e423a6ab4ad9537fa5f9292e6c1e Mon Sep 17 00:00:00 2001
+From: Jaiden Goodwin <jaiden56@Jaidens-Air.lan>
+Date: Thu, 3 Dec 2026 21:09:00 -0500
+Subject: [PATCH 11/20] Extra character icons from /ExChara TPLs loaded at
+ boot; layouts back to mkwcat's
+
+Adding files to the charaChangeSelectContents archive broke the world map (the character
+select base layout loaded after it crashed). The icons are now loose TPLs in the mod archive,
+loaded into the archive heap at boot and bound (TPLBind); the HUD and the character select
+copy a TexMap and ReplaceImage it.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ assets/CMakeLists.txt                         |   36 +-
+ ...aracterChangeSelectContents_05.brlyt.json5 |  684 +++-------
+ .../arc/blyt/gameScene_37.brlyt.json5         | 1146 +++++++----------
+ source/nw4r/lyt/TexMap.h                      |    1 +
+ source/revolution/tpl.h                       |    4 +
+ .../d_CharacterChangeSelectContents.cpp       |   25 +-
+ .../d_player/d_layouts/d_gamedisplay.cpp      |   35 +-
+ .../d_player/d_layouts/d_gamedisplay.h        |    2 -
+ source/wiimj2d/d_project/d_project.cpp        |    2 +
+ .../d_static/d_player_model/d_extra_chara.cpp |   43 +
+ .../d_static/d_player_model/d_extra_chara.h   |    8 +
+ 11 files changed, 725 insertions(+), 1261 deletions(-)
+
+diff --git a/assets/CMakeLists.txt b/assets/CMakeLists.txt
+index af68169..dcd2c6f 100644
+--- a/assets/CMakeLists.txt
++++ b/assets/CMakeLists.txt
+@@ -14,15 +14,6 @@ set(DVD_FILES
+ 
+     Layout/charaChangeSelectContents/charaChangeSelectContents.arc/arc/blyt/characterChangeSelectContents_05.brlyt
+     Layout/charaChangeSelectContents/charaChangeSelectContents.arc/arc/timg/Im_plofileMario_00.tpl
+-    Layout/charaChangeSelectContents/charaChangeSelectContents.arc/arc/timg/Im_plofileEx_sonic.tpl
+-    Layout/charaChangeSelectContents/charaChangeSelectContents.arc/arc/timg/Im_plofileEx_shadow.tpl
+-    Layout/charaChangeSelectContents/charaChangeSelectContents.arc/arc/timg/Im_plofileEx_rayman.tpl
+-    Layout/charaChangeSelectContents/charaChangeSelectContents.arc/arc/timg/Im_plofileEx_wario.tpl
+-    Layout/charaChangeSelectContents/charaChangeSelectContents.arc/arc/timg/Im_plofileEx_waluigi.tpl
+-    Layout/charaChangeSelectContents/charaChangeSelectContents.arc/arc/timg/Im_plofileEx_rosalina.tpl
+-    Layout/charaChangeSelectContents/charaChangeSelectContents.arc/arc/timg/Im_plofileEx_daisy.tpl
+-    Layout/charaChangeSelectContents/charaChangeSelectContents.arc/arc/timg/Im_plofileEx_toadsworth.tpl
+-    Layout/charaChangeSelectContents/charaChangeSelectContents.arc/arc/timg/Im_plofileEx_toadella.tpl
+     Layout/continue/continue.arc/arc/anim/continue_05_colorRecover.brlan
+     Layout/continue/continue.arc/arc/anim/continue_05_countContinue.brlan
+     Layout/continue/continue.arc/arc/anim/continue_05_inWindow.brlan
+@@ -47,15 +38,6 @@ set(DVD_FILES
+     Layout/gameScene/gameScene.arc/arc/timg/im_kinopicoIcon_Purple_01.tpl
+     Layout/gameScene/gameScene.arc/arc/timg/im_kinopioIcon_Black_01.tpl
+     Layout/gameScene/gameScene.arc/arc/timg/im_kinopioIcon_Orange_01.tpl
+-    Layout/gameScene/gameScene.arc/arc/timg/im_exIcon_sonic.tpl
+-    Layout/gameScene/gameScene.arc/arc/timg/im_exIcon_shadow.tpl
+-    Layout/gameScene/gameScene.arc/arc/timg/im_exIcon_rayman.tpl
+-    Layout/gameScene/gameScene.arc/arc/timg/im_exIcon_wario.tpl
+-    Layout/gameScene/gameScene.arc/arc/timg/im_exIcon_waluigi.tpl
+-    Layout/gameScene/gameScene.arc/arc/timg/im_exIcon_rosalina.tpl
+-    Layout/gameScene/gameScene.arc/arc/timg/im_exIcon_daisy.tpl
+-    Layout/gameScene/gameScene.arc/arc/timg/im_exIcon_toadsworth.tpl
+-    Layout/gameScene/gameScene.arc/arc/timg/im_exIcon_toadella.tpl
+     Layout/miniGameWire/miniGameWire.arc/arc/blyt/miniGameWire_12.brlyt
+     Layout/miniGameWire/miniGameWire.arc/arc/timg/im_kinopicoIcon_01.tpl
+     Layout/miniGameWire/miniGameWire.arc/arc/timg/im_kinopicoIcon_Purple_01.tpl
+@@ -136,6 +118,24 @@ set(DVD_FILES
+     Object/ExToadsworth.arc/g3d/model.brres
+     Object/ExToadella.arc/g3d/model.brres
+     Object/koopa.arc/g3d/koopa.brres
++    ExChara/prof_sonic.tpl
++    ExChara/hud_sonic.tpl
++    ExChara/prof_shadow.tpl
++    ExChara/hud_shadow.tpl
++    ExChara/prof_rayman.tpl
++    ExChara/hud_rayman.tpl
++    ExChara/prof_wario.tpl
++    ExChara/hud_wario.tpl
++    ExChara/prof_waluigi.tpl
++    ExChara/hud_waluigi.tpl
++    ExChara/prof_rosalina.tpl
++    ExChara/hud_rosalina.tpl
++    ExChara/prof_daisy.tpl
++    ExChara/hud_daisy.tpl
++    ExChara/prof_toadsworth.tpl
++    ExChara/hud_toadsworth.tpl
++    ExChara/prof_toadella.tpl
++    ExChara/hud_toadella.tpl
+ 
+     Sound/BANK_SE_VOC_COURSE_KC.brbnk
+     Sound/GROUP_SE_VOC_COURSE_KC.brwar
+diff --git a/assets/Layout/charaChangeSelectContents/charaChangeSelectContents.arc/arc/blyt/characterChangeSelectContents_05.brlyt.json5 b/assets/Layout/charaChangeSelectContents/charaChangeSelectContents.arc/arc/blyt/characterChangeSelectContents_05.brlyt.json5
+index 9a7fee2..69f455c 100644
+--- a/assets/Layout/charaChangeSelectContents/charaChangeSelectContents.arc/arc/blyt/characterChangeSelectContents_05.brlyt.json5
++++ b/assets/Layout/charaChangeSelectContents/charaChangeSelectContents.arc/arc/blyt/characterChangeSelectContents_05.brlyt.json5
+@@ -5,65 +5,38 @@
+             "magic": "lyt1",
+             "centered": true,
+             "size x": 608.0,
+-            "size y": 456.0
++            "size y": 456.0,
+         },
+         {
+             "magic": "txl1",
+             "tpls": [
+                 {
+-                    "name": "im_base_00.tpl"
+-                },
+-                {
+-                    "name": "Im_buttonShadow_00.tpl"
+-                },
+-                {
+-                    "name": "Im_plofileKinoB_00.tpl"
+-                },
+-                {
+-                    "name": "Im_plofileKinoY_00.tpl"
+-                },
+-                {
+-                    "name": "Im_plofileLuiji_00.tpl"
+-                },
+-                {
+-                    "name": "Im_plofileMario_00.tpl"
+-                },
+-                {
+-                    "name": "Im_plofileEx_sonic.tpl"
+-                },
+-                {
+-                    "name": "Im_plofileEx_shadow.tpl"
+-                },
+-                {
+-                    "name": "Im_plofileEx_rayman.tpl"
++                    "name": "im_base_00.tpl",
+                 },
+                 {
+-                    "name": "Im_plofileEx_wario.tpl"
++                    "name": "Im_buttonShadow_00.tpl",
+                 },
+                 {
+-                    "name": "Im_plofileEx_waluigi.tpl"
++                    "name": "Im_plofileKinoB_00.tpl",
+                 },
+                 {
+-                    "name": "Im_plofileEx_rosalina.tpl"
++                    "name": "Im_plofileKinoY_00.tpl",
+                 },
+                 {
+-                    "name": "Im_plofileEx_daisy.tpl"
++                    "name": "Im_plofileLuiji_00.tpl",
+                 },
+                 {
+-                    "name": "Im_plofileEx_toadsworth.tpl"
++                    "name": "Im_plofileMario_00.tpl",
+                 },
+-                {
+-                    "name": "Im_plofileEx_toadella.tpl"
+-                }
+-            ]
++            ],
+         },
+         {
+             "magic": "fnl1",
+             "brfnts": [
+                 {
+-                    "name": "mj2d01_marioFont_64_IA4.brfnt"
+-                }
+-            ]
++                    "name": "mj2d01_marioFont_64_IA4.brfnt",
++                },
++            ],
+         },
+         {
+             "magic": "mat1",
+@@ -98,7 +71,7 @@
+                     "tev k color 3 g": 255,
+                     "tev k color 3 b": 255,
+                     "tev k color 3 a": 255,
+-                    "attributes": {}
++                    "attributes": {},
+                 },
+                 {
+                     "name": "P_kinoB_00",
+@@ -135,8 +108,8 @@
+                             {
+                                 "texture index": 2,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -144,17 +117,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "P_kinoY_00",
+@@ -191,8 +164,8 @@
+                             {
+                                 "texture index": 3,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -200,17 +173,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "P_lui_00",
+@@ -247,8 +220,8 @@
+                             {
+                                 "texture index": 4,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -256,17 +229,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "T_zanki_01",
+@@ -298,7 +271,7 @@
+                     "tev k color 3 g": 255,
+                     "tev k color 3 b": 255,
+                     "tev k color 3 a": 255,
+-                    "attributes": {}
++                    "attributes": {},
+                 },
+                 {
+                     "name": "T_kakeru_01",
+@@ -330,7 +303,7 @@
+                     "tev k color 3 g": 255,
+                     "tev k color 3 b": 255,
+                     "tev k color 3 a": 255,
+-                    "attributes": {}
++                    "attributes": {},
+                 },
+                 {
+                     "name": "T_zanki_00",
+@@ -362,7 +335,7 @@
+                     "tev k color 3 g": 255,
+                     "tev k color 3 b": 255,
+                     "tev k color 3 a": 255,
+-                    "attributes": {}
++                    "attributes": {},
+                 },
+                 {
+                     "name": "P_kinoB_01",
+@@ -399,8 +372,8 @@
+                             {
+                                 "texture index": 2,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -408,17 +381,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "P_kinoY_01",
+@@ -455,8 +428,8 @@
+                             {
+                                 "texture index": 3,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -464,17 +437,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "P_lui_01",
+@@ -511,8 +484,8 @@
+                             {
+                                 "texture index": 4,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -520,17 +493,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "PbuttonShine_00",
+@@ -567,8 +540,8 @@
+                             {
+                                 "texture index": 0,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -576,31 +549,31 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
++                                "matrix": 30,
++                            },
+                         ],
+                         "channel control": {
+                             "color source material": 1,
+-                            "alpha source material": 1
++                            "alpha source material": 1,
+                         },
+                         "material color": {
+                             "r": 255,
+                             "g": 255,
+                             "b": 255,
+-                            "a": 255
++                            "a": 255,
+                         },
+                         "tev swaps": {
+                             "tev swap 0": 228,
+                             "tev swap 1": 228,
+                             "tev swap 2": 228,
+-                            "tev swap 3": 228
++                            "tev swap 3": 228,
+                         },
+                         "tev stages": [
+                             {
+@@ -610,22 +583,22 @@
+                                 "swap sels": 0,
+                                 "color op": 4211015777,
+                                 "alpha op": 1970733281,
+-                                "indirect": 458752
+-                            }
++                                "indirect": 458752,
++                            },
+                         ],
+                         "alpha compare": {
+                             "condition": 119,
+                             "operator": 0,
+                             "value 0": 0,
+-                            "value 1": 0
++                            "value 1": 0,
+                         },
+                         "blend mode": {
+                             "type": 1,
+                             "src factor": 4,
+                             "dst factor": 1,
+-                            "operator": 3
+-                        }
+-                    }
++                            "operator": 3,
++                        },
++                    },
+                 },
+                 {
+                     "name": "PbuttonShine_01",
+@@ -662,8 +635,8 @@
+                             {
+                                 "texture index": 0,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -671,31 +644,31 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
++                                "matrix": 30,
++                            },
+                         ],
+                         "channel control": {
+                             "color source material": 1,
+-                            "alpha source material": 1
++                            "alpha source material": 1,
+                         },
+                         "material color": {
+                             "r": 255,
+                             "g": 255,
+                             "b": 255,
+-                            "a": 255
++                            "a": 255,
+                         },
+                         "tev swaps": {
+                             "tev swap 0": 228,
+                             "tev swap 1": 228,
+                             "tev swap 2": 228,
+-                            "tev swap 3": 228
++                            "tev swap 3": 228,
+                         },
+                         "tev stages": [
+                             {
+@@ -705,22 +678,22 @@
+                                 "swap sels": 0,
+                                 "color op": 4211015777,
+                                 "alpha op": 1970733281,
+-                                "indirect": 458752
+-                            }
++                                "indirect": 458752,
++                            },
+                         ],
+                         "alpha compare": {
+                             "condition": 119,
+                             "operator": 0,
+                             "value 0": 0,
+-                            "value 1": 0
++                            "value 1": 0,
+                         },
+                         "blend mode": {
+                             "type": 1,
+                             "src factor": 4,
+                             "dst factor": 1,
+-                            "operator": 3
+-                        }
+-                    }
++                            "operator": 3,
++                        },
++                    },
+                 },
+                 {
+                     "name": "PbuttonShadow_00",
+@@ -757,8 +730,8 @@
+                             {
+                                 "texture index": 1,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -766,17 +739,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "PbuttonShadow_01",
+@@ -813,8 +786,8 @@
+                             {
+                                 "texture index": 1,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -822,17 +795,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "P_mar_00",
+@@ -869,8 +842,8 @@
+                             {
+                                 "texture index": 5,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -878,17 +851,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "P_mar_01",
+@@ -925,8 +898,8 @@
+                             {
+                                 "texture index": 5,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -934,173 +907,26 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
+-                },
+-                {
+-                    "name": "P_exProf_00",
+-                    "tev color 0 r": 0,
+-                    "tev color 0 g": 0,
+-                    "tev color 0 b": 0,
+-                    "tev color 0 a": 0,
+-                    "tev color 1 r": 255,
+-                    "tev color 1 g": 255,
+-                    "tev color 1 b": 255,
+-                    "tev color 1 a": 255,
+-                    "tev color 2 r": 255,
+-                    "tev color 2 g": 255,
+-                    "tev color 2 b": 255,
+-                    "tev color 2 a": 255,
+-                    "tev k color 0 r": 255,
+-                    "tev k color 0 g": 255,
+-                    "tev k color 0 b": 255,
+-                    "tev k color 0 a": 255,
+-                    "tev k color 1 r": 255,
+-                    "tev k color 1 g": 255,
+-                    "tev k color 1 b": 255,
+-                    "tev k color 1 a": 255,
+-                    "tev k color 2 r": 255,
+-                    "tev k color 2 g": 255,
+-                    "tev k color 2 b": 255,
+-                    "tev k color 2 a": 255,
+-                    "tev k color 3 r": 255,
+-                    "tev k color 3 g": 255,
+-                    "tev k color 3 b": 255,
+-                    "tev k color 3 a": 255,
+-                    "attributes": {
+-                        "texture maps": [
+-                            {
+-                                "texture index": 6,
+-                                "s": 0,
+-                                "t": 0
+-                            },
+-                            {
+-                                "texture index": 7,
+-                                "s": 0,
+-                                "t": 0
+-                            },
+-                            {
+-                                "texture index": 8,
+-                                "s": 0,
+-                                "t": 0
+-                            },
+-                            {
+-                                "texture index": 9,
+-                                "s": 0,
+-                                "t": 0
+-                            },
+-                            {
+-                                "texture index": 10,
+-                                "s": 0,
+-                                "t": 0
+-                            },
+-                            {
+-                                "texture index": 11,
+-                                "s": 0,
+-                                "t": 0
++                                "matrix": 30,
+                             },
+-                            {
+-                                "texture index": 12,
+-                                "s": 0,
+-                                "t": 0
+-                            },
+-                            {
+-                                "texture index": 13,
+-                                "s": 0,
+-                                "t": 0
+-                            }
+-                        ],
+-                        "texture srts": [
+-                            {
+-                                "translate x": 0.0,
+-                                "translate y": 0.0,
+-                                "rotate": 0.0,
+-                                "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
+                         ],
+-                        "texture uv gens": [
+-                            {
+-                                "type": 1,
+-                                "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                    },
+                 },
+-                {
+-                    "name": "P_exProf_01",
+-                    "tev color 0 r": 0,
+-                    "tev color 0 g": 0,
+-                    "tev color 0 b": 0,
+-                    "tev color 0 a": 0,
+-                    "tev color 1 r": 255,
+-                    "tev color 1 g": 255,
+-                    "tev color 1 b": 255,
+-                    "tev color 1 a": 255,
+-                    "tev color 2 r": 255,
+-                    "tev color 2 g": 255,
+-                    "tev color 2 b": 255,
+-                    "tev color 2 a": 255,
+-                    "tev k color 0 r": 255,
+-                    "tev k color 0 g": 255,
+-                    "tev k color 0 b": 255,
+-                    "tev k color 0 a": 255,
+-                    "tev k color 1 r": 255,
+-                    "tev k color 1 g": 255,
+-                    "tev k color 1 b": 255,
+-                    "tev k color 1 a": 255,
+-                    "tev k color 2 r": 255,
+-                    "tev k color 2 g": 255,
+-                    "tev k color 2 b": 255,
+-                    "tev k color 2 a": 255,
+-                    "tev k color 3 r": 255,
+-                    "tev k color 3 g": 255,
+-                    "tev k color 3 b": 255,
+-                    "tev k color 3 a": 255,
+-                    "attributes": {
+-                        "texture maps": [
+-                            {
+-                                "texture index": 14,
+-                                "s": 0,
+-                                "t": 0
+-                            }
+-                        ],
+-                        "texture srts": [
+-                            {
+-                                "translate x": 0.0,
+-                                "translate y": 0.0,
+-                                "rotate": 0.0,
+-                                "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
+-                        ],
+-                        "texture uv gens": [
+-                            {
+-                                "type": 1,
+-                                "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
+-                }
+-            ]
++            ],
+         },
+         {
+             "magic": "pan1",
+             "flags": {
+                 "visible": true,
+                 "influenced alpha": false,
+-                "location adjust": false
++                "location adjust": false,
+             },
+             "base position": "center",
+             "opacity": 255,
+@@ -1122,7 +948,7 @@
+                     "flags": {
+                         "visible": true,
+                         "influenced alpha": true,
+-                        "location adjust": false
++                        "location adjust": false,
+                     },
+                     "base position": "center",
+                     "opacity": 255,
+@@ -1144,7 +970,7 @@
+                             "flags": {
+                                 "visible": true,
+                                 "influenced alpha": false,
+-                                "location adjust": false
++                                "location adjust": false,
+                             },
+                             "base position": "center",
+                             "opacity": 255,
+@@ -1166,7 +992,7 @@
+                                     "flags": {
+                                         "visible": true,
+                                         "influenced alpha": false,
+-                                        "location adjust": false
++                                        "location adjust": false,
+                                     },
+                                     "base position": "center",
+                                     "opacity": 205,
+@@ -1208,16 +1034,16 @@
+                                             "bottom left u": 0.0,
+                                             "bottom left v": 1.0,
+                                             "bottom right u": 1.0,
+-                                            "bottom right v": 1.0
+-                                        }
+-                                    ]
++                                            "bottom right v": 1.0,
++                                        },
++                                    ],
+                                 },
+                                 {
+                                     "magic": "pic1",
+                                     "flags": {
+                                         "visible": true,
+                                         "influenced alpha": false,
+-                                        "location adjust": false
++                                        "location adjust": false,
+                                     },
+                                     "base position": "center",
+                                     "opacity": 205,
+@@ -1259,16 +1085,16 @@
+                                             "bottom left u": 0.0,
+                                             "bottom left v": 1.0,
+                                             "bottom right u": 1.0,
+-                                            "bottom right v": 1.0
+-                                        }
+-                                    ]
++                                            "bottom right v": 1.0,
++                                        },
++                                    ],
+                                 },
+                                 {
+                                     "magic": "pic1",
+                                     "flags": {
+                                         "visible": true,
+                                         "influenced alpha": false,
+-                                        "location adjust": false
++                                        "location adjust": false,
+                                     },
+                                     "base position": "center",
+                                     "opacity": 210,
+@@ -1310,16 +1136,16 @@
+                                             "bottom left u": 0.0,
+                                             "bottom left v": 1.0,
+                                             "bottom right u": 1.0,
+-                                            "bottom right v": 1.0
+-                                        }
+-                                    ]
++                                            "bottom right v": 1.0,
++                                        },
++                                    ],
+                                 },
+                                 {
+                                     "magic": "pic1",
+                                     "flags": {
+                                         "visible": true,
+                                         "influenced alpha": false,
+-                                        "location adjust": false
++                                        "location adjust": false,
+                                     },
+                                     "base position": "center",
+                                     "opacity": 210,
+@@ -1361,16 +1187,16 @@
+                                             "bottom left u": 0.0,
+                                             "bottom left v": 1.0,
+                                             "bottom right u": 1.0,
+-                                            "bottom right v": 1.0
+-                                        }
+-                                    ]
++                                            "bottom right v": 1.0,
++                                        },
++                                    ],
+                                 },
+                                 {
+                                     "magic": "txt1",
+                                     "flags": {
+                                         "visible": true,
+                                         "influenced alpha": false,
+-                                        "location adjust": false
++                                        "location adjust": false,
+                                     },
+                                     "base position": "center",
+                                     "opacity": 255,
+@@ -1411,7 +1237,7 @@
+                                             "flags": {
+                                                 "visible": true,
+                                                 "influenced alpha": false,
+-                                                "location adjust": false
++                                                "location adjust": false,
+                                             },
+                                             "base position": "center left",
+                                             "opacity": 255,
+@@ -1445,16 +1271,16 @@
+                                             "font size x": 44.799999,
+                                             "font size y": 44.799999,
+                                             "character space": -1.0,
+-                                            "line space": 0.0
+-                                        }
+-                                    ]
++                                            "line space": 0.0,
++                                        },
++                                    ],
+                                 },
+                                 {
+                                     "magic": "pic1",
+                                     "flags": {
+                                         "visible": true,
+                                         "influenced alpha": false,
+-                                        "location adjust": false
++                                        "location adjust": false,
+                                     },
+                                     "base position": "center",
+                                     "opacity": 0,
+@@ -1496,16 +1322,16 @@
+                                             "bottom left u": 0.0,
+                                             "bottom left v": 1.0,
+                                             "bottom right u": 1.0,
+-                                            "bottom right v": 1.0
+-                                        }
+-                                    ]
++                                            "bottom right v": 1.0,
++                                        },
++                                    ],
+                                 },
+                                 {
+                                     "magic": "pic1",
+                                     "flags": {
+                                         "visible": true,
+                                         "influenced alpha": false,
+-                                        "location adjust": false
++                                        "location adjust": false,
+                                     },
+                                     "base position": "center",
+                                     "opacity": 90,
+@@ -1547,20 +1373,20 @@
+                                             "bottom left u": 0.0,
+                                             "bottom left v": 1.0,
+                                             "bottom right u": 1.0,
+-                                            "bottom right v": 1.0
+-                                        }
+-                                    ]
+-                                }
+-                            ]
+-                        }
+-                    ]
++                                            "bottom right v": 1.0,
++                                        },
++                                    ],
++                                },
++                            ],
++                        },
++                    ],
+                 },
+                 {
+                     "magic": "pan1",
+                     "flags": {
+                         "visible": true,
+                         "influenced alpha": true,
+-                        "location adjust": false
++                        "location adjust": false,
+                     },
+                     "base position": "center",
+                     "opacity": 255,
+@@ -1582,7 +1408,7 @@
+                             "flags": {
+                                 "visible": true,
+                                 "influenced alpha": false,
+-                                "location adjust": false
++                                "location adjust": false,
+                             },
+                             "base position": "center",
+                             "opacity": 255,
+@@ -1604,7 +1430,7 @@
+                                     "flags": {
+                                         "visible": true,
+                                         "influenced alpha": false,
+-                                        "location adjust": false
++                                        "location adjust": false,
+                                     },
+                                     "base position": "center",
+                                     "opacity": 205,
+@@ -1646,16 +1472,16 @@
+                                             "bottom left u": 0.0,
+                                             "bottom left v": 1.0,
+                                             "bottom right u": 1.0,
+-                                            "bottom right v": 1.0
+-                                        }
+-                                    ]
++                                            "bottom right v": 1.0,
++                                        },
++                                    ],
+                                 },
+                                 {
+                                     "magic": "pic1",
+                                     "flags": {
+                                         "visible": true,
+                                         "influenced alpha": false,
+-                                        "location adjust": false
++                                        "location adjust": false,
+                                     },
+                                     "base position": "center",
+                                     "opacity": 205,
+@@ -1697,16 +1523,16 @@
+                                             "bottom left u": 0.0,
+                                             "bottom left v": 1.0,
+                                             "bottom right u": 1.0,
+-                                            "bottom right v": 1.0
+-                                        }
+-                                    ]
++                                            "bottom right v": 1.0,
++                                        },
++                                    ],
+                                 },
+                                 {
+                                     "magic": "pic1",
+                                     "flags": {
+                                         "visible": true,
+                                         "influenced alpha": false,
+-                                        "location adjust": false
++                                        "location adjust": false,
+                                     },
+                                     "base position": "center",
+                                     "opacity": 210,
+@@ -1748,16 +1574,16 @@
+                                             "bottom left u": 0.0,
+                                             "bottom left v": 1.0,
+                                             "bottom right u": 1.0,
+-                                            "bottom right v": 1.0
+-                                        }
+-                                    ]
++                                            "bottom right v": 1.0,
++                                        },
++                                    ],
+                                 },
+                                 {
+                                     "magic": "pic1",
+                                     "flags": {
+                                         "visible": true,
+                                         "influenced alpha": false,
+-                                        "location adjust": false
++                                        "location adjust": false,
+                                     },
+                                     "base position": "center",
+                                     "opacity": 210,
+@@ -1799,16 +1625,16 @@
+                                             "bottom left u": 0.0,
+                                             "bottom left v": 1.0,
+                                             "bottom right u": 1.0,
+-                                            "bottom right v": 1.0
+-                                        }
+-                                    ]
++                                            "bottom right v": 1.0,
++                                        },
++                                    ],
+                                 },
+                                 {
+                                     "magic": "txt1",
+                                     "flags": {
+                                         "visible": true,
+                                         "influenced alpha": false,
+-                                        "location adjust": false
++                                        "location adjust": false,
+                                     },
+                                     "base position": "center",
+                                     "opacity": 255,
+@@ -1849,7 +1675,7 @@
+                                             "flags": {
+                                                 "visible": true,
+                                                 "influenced alpha": false,
+-                                                "location adjust": false
++                                                "location adjust": false,
+                                             },
+                                             "base position": "center left",
+                                             "opacity": 255,
+@@ -1883,16 +1709,16 @@
+                                             "font size x": 44.799999,
+                                             "font size y": 44.799999,
+                                             "character space": -1.0,
+-                                            "line space": 0.0
+-                                        }
+-                                    ]
++                                            "line space": 0.0,
++                                        },
++                                    ],
+                                 },
+                                 {
+                                     "magic": "pic1",
+                                     "flags": {
+                                         "visible": true,
+                                         "influenced alpha": false,
+-                                        "location adjust": false
++                                        "location adjust": false,
+                                     },
+                                     "base position": "center",
+                                     "opacity": 0,
+@@ -1934,16 +1760,16 @@
+                                             "bottom left u": 0.0,
+                                             "bottom left v": 1.0,
+                                             "bottom right u": 1.0,
+-                                            "bottom right v": 1.0
+-                                        }
+-                                    ]
++                                            "bottom right v": 1.0,
++                                        },
++                                    ],
+                                 },
+                                 {
+                                     "magic": "pic1",
+                                     "flags": {
+                                         "visible": true,
+                                         "influenced alpha": false,
+-                                        "location adjust": false
++                                        "location adjust": false,
+                                     },
+                                     "base position": "center",
+                                     "opacity": 90,
+@@ -1985,119 +1811,15 @@
+                                             "bottom left u": 0.0,
+                                             "bottom left v": 1.0,
+                                             "bottom right u": 1.0,
+-                                            "bottom right v": 1.0
+-                                        }
+-                                    ]
+-                                }
+-                            ]
+-                        }
+-                    ]
+-                },
+-                {
+-                    "magic": "pic1",
+-                    "flags": {
+-                        "visible": false,
+-                        "influenced alpha": false,
+-                        "location adjust": false
+-                    },
+-                    "base position": "center",
+-                    "opacity": 205,
+-                    "name": "P_exProf_00",
+-                    "user data": "",
+-                    "translation x": -0.0,
+-                    "translation y": -26.0,
+-                    "translation z": 0.0,
+-                    "rotation x": 0.0,
+-                    "rotation y": 0.0,
+-                    "rotation z": 0.0,
+-                    "scale x": 0.6,
+-                    "scale y": 0.6,
+-                    "size x": 150.0,
+-                    "size y": 150.0,
+-                    "vertex color top left r": 255,
+-                    "vertex color top left g": 255,
+-                    "vertex color top left b": 255,
+-                    "vertex color top left a": 255,
+-                    "vertex color top right r": 255,
+-                    "vertex color top right g": 255,
+-                    "vertex color top right b": 255,
+-                    "vertex color top right a": 255,
+-                    "vertex color bottom left r": 255,
+-                    "vertex color bottom left g": 255,
+-                    "vertex color bottom left b": 255,
+-                    "vertex color bottom left a": 255,
+-                    "vertex color bottom right r": 255,
+-                    "vertex color bottom right g": 255,
+-                    "vertex color bottom right b": 255,
+-                    "vertex color bottom right a": 255,
+-                    "material": 16,
+-                    "uv sets": [
+-                        {
+-                            "top left u": 0.0,
+-                            "top left v": 0.0,
+-                            "top right u": 1.0,
+-                            "top right v": 0.0,
+-                            "bottom left u": 0.0,
+-                            "bottom left v": 1.0,
+-                            "bottom right u": 1.0,
+-                            "bottom right v": 1.0
+-                        }
++                                            "bottom right v": 1.0,
++                                        },
++                                    ],
++                                },
++                            ],
++                        },
+                     ],
+-                    "children": []
+                 },
+-                {
+-                    "magic": "pic1",
+-                    "flags": {
+-                        "visible": false,
+-                        "influenced alpha": false,
+-                        "location adjust": false
+-                    },
+-                    "base position": "center",
+-                    "opacity": 205,
+-                    "name": "P_exProf_01",
+-                    "user data": "",
+-                    "translation x": -0.0,
+-                    "translation y": -26.0,
+-                    "translation z": 0.0,
+-                    "rotation x": 0.0,
+-                    "rotation y": 0.0,
+-                    "rotation z": 0.0,
+-                    "scale x": 0.6,
+-                    "scale y": 0.6,
+-                    "size x": 150.0,
+-                    "size y": 150.0,
+-                    "vertex color top left r": 255,
+-                    "vertex color top left g": 255,
+-                    "vertex color top left b": 255,
+-                    "vertex color top left a": 255,
+-                    "vertex color top right r": 255,
+-                    "vertex color top right g": 255,
+-                    "vertex color top right b": 255,
+-                    "vertex color top right a": 255,
+-                    "vertex color bottom left r": 255,
+-                    "vertex color bottom left g": 255,
+-                    "vertex color bottom left b": 255,
+-                    "vertex color bottom left a": 255,
+-                    "vertex color bottom right r": 255,
+-                    "vertex color bottom right g": 255,
+-                    "vertex color bottom right b": 255,
+-                    "vertex color bottom right a": 255,
+-                    "material": 17,
+-                    "uv sets": [
+-                        {
+-                            "top left u": 0.0,
+-                            "top left v": 0.0,
+-                            "top right u": 1.0,
+-                            "top right v": 0.0,
+-                            "bottom left u": 0.0,
+-                            "bottom left v": 1.0,
+-                            "bottom right u": 1.0,
+-                            "bottom right v": 1.0
+-                        }
+-                    ],
+-                    "children": []
+-                }
+-            ]
++            ],
+         },
+         {
+             "magic": "grp1",
+@@ -2109,14 +1831,14 @@
+                     "name": "A00_Shine",
+                     "panes": [
+                         {
+-                            "name": "PbuttonShine_00"
++                            "name": "PbuttonShine_00",
+                         },
+                         {
+-                            "name": "PbuttonShine_01"
+-                        }
+-                    ]
+-                }
+-            ]
+-        }
+-    ]
++                            "name": "PbuttonShine_01",
++                        },
++                    ],
++                },
++            ],
++        },
++    ],
+ }
+\ No newline at end of file
+diff --git a/assets/Layout/gameScene/gameScene.arc/arc/blyt/gameScene_37.brlyt.json5 b/assets/Layout/gameScene/gameScene.arc/arc/blyt/gameScene_37.brlyt.json5
+index f275e26..c4e1084 100644
+--- a/assets/Layout/gameScene/gameScene.arc/arc/blyt/gameScene_37.brlyt.json5
++++ b/assets/Layout/gameScene/gameScene.arc/arc/blyt/gameScene_37.brlyt.json5
+@@ -5,92 +5,65 @@
+             "magic": "lyt1",
+             "centered": true,
+             "size x": 608.0,
+-            "size y": 456.0
++            "size y": 456.0,
+         },
+         {
+             "magic": "txl1",
+             "tpls": [
+                 {
+-                    "name": "im_coin_01.tpl"
+-                },
+-                {
+-                    "name": "im_collectionCoin_01.tpl"
+-                },
+-                {
+-                    "name": "im_collectionOff_00.tpl"
+-                },
+-                {
+-                    "name": "im_kinopioIcon_Blue_01.tpl"
+-                },
+-                {
+-                    "name": "im_kinopioIcon_Yellow_01.tpl"
+-                },
+-                {
+-                    "name": "im_luijiIcon_01.tpl"
++                    "name": "im_coin_01.tpl",
+                 },
+                 {
+-                    "name": "im_marioIcon_01.tpl"
++                    "name": "im_collectionCoin_01.tpl",
+                 },
+                 {
+-                    "name": "im_miniWindow_32_220_R_00.tpl"
++                    "name": "im_collectionOff_00.tpl",
+                 },
+                 {
+-                    "name": "im_miniWindowBar_32_400_00.tpl"
++                    "name": "im_kinopioIcon_Blue_01.tpl",
+                 },
+                 {
+-                    "name": "im_timer_00.tpl"
++                    "name": "im_kinopioIcon_Yellow_01.tpl",
+                 },
+                 {
+-                    "name": "im_kinopicoIcon_01.tpl"
++                    "name": "im_luijiIcon_01.tpl",
+                 },
+                 {
+-                    "name": "im_kinopicoIcon_Purple_01.tpl"
++                    "name": "im_marioIcon_01.tpl",
+                 },
+                 {
+-                    "name": "im_kinopioIcon_Orange_01.tpl"
++                    "name": "im_miniWindow_32_220_R_00.tpl",
+                 },
+                 {
+-                    "name": "im_kinopioIcon_Black_01.tpl"
++                    "name": "im_miniWindowBar_32_400_00.tpl",
+                 },
+                 {
+-                    "name": "im_exIcon_sonic.tpl"
++                    "name": "im_timer_00.tpl",
+                 },
+                 {
+-                    "name": "im_exIcon_shadow.tpl"
++                    "name": "im_kinopicoIcon_01.tpl",
+                 },
+                 {
+-                    "name": "im_exIcon_rayman.tpl"
++                    "name": "im_kinopicoIcon_Purple_01.tpl",
+                 },
+                 {
+-                    "name": "im_exIcon_wario.tpl"
++                    "name": "im_kinopioIcon_Orange_01.tpl",
+                 },
+                 {
+-                    "name": "im_exIcon_waluigi.tpl"
++                    "name": "im_kinopioIcon_Black_01.tpl",
+                 },
+-                {
+-                    "name": "im_exIcon_rosalina.tpl"
+-                },
+-                {
+-                    "name": "im_exIcon_daisy.tpl"
+-                },
+-                {
+-                    "name": "im_exIcon_toadsworth.tpl"
+-                },
+-                {
+-                    "name": "im_exIcon_toadella.tpl"
+-                }
+-            ]
++            ],
+         },
+         {
+             "magic": "fnl1",
+             "brfnts": [
+                 {
+-                    "name": "mj2d00_MessageFont_32_I4.brfnt"
++                    "name": "mj2d00_MessageFont_32_I4.brfnt",
+                 },
+                 {
+-                    "name": "mj2d01_marioFont_64_IA4.brfnt"
+-                }
+-            ]
++                    "name": "mj2d01_marioFont_64_IA4.brfnt",
++                },
++            ],
+         },
+         {
+             "magic": "mat1",
+@@ -130,8 +103,8 @@
+                             {
+                                 "texture index": 2,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -139,17 +112,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "P_collection_00",
+@@ -186,8 +159,8 @@
+                             {
+                                 "texture index": 1,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -195,17 +168,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "P_collectOff_01",
+@@ -242,8 +215,8 @@
+                             {
+                                 "texture index": 2,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -251,17 +224,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "P_collection_01",
+@@ -298,8 +271,8 @@
+                             {
+                                 "texture index": 1,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -307,17 +280,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "P_collectOff_02",
+@@ -354,8 +327,8 @@
+                             {
+                                 "texture index": 2,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -363,17 +336,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "P_collection_02",
+@@ -410,8 +383,8 @@
+                             {
+                                 "texture index": 1,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -419,17 +392,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "T_InfoS_00",
+@@ -461,7 +434,7 @@
+                     "tev k color 3 g": 255,
+                     "tev k color 3 b": 255,
+                     "tev k color 3 a": 255,
+-                    "attributes": {}
++                    "attributes": {},
+                 },
+                 {
+                     "name": "P_baseS_00",
+@@ -498,8 +471,8 @@
+                             {
+                                 "texture index": 7,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -507,17 +480,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "P_base_00",
+@@ -554,8 +527,8 @@
+                             {
+                                 "texture index": 7,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -563,17 +536,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "T_Info_00",
+@@ -605,7 +578,7 @@
+                     "tev k color 3 g": 255,
+                     "tev k color 3 b": 255,
+                     "tev k color 3 a": 255,
+-                    "attributes": {}
++                    "attributes": {},
+                 },
+                 {
+                     "name": "T_score_00",
+@@ -637,7 +610,7 @@
+                     "tev k color 3 g": 255,
+                     "tev k color 3 b": 255,
+                     "tev k color 3 a": 255,
+-                    "attributes": {}
++                    "attributes": {},
+                 },
+                 {
+                     "name": "T_time_00",
+@@ -669,7 +642,7 @@
+                     "tev k color 3 g": 255,
+                     "tev k color 3 b": 255,
+                     "tev k color 3 a": 255,
+-                    "attributes": {}
++                    "attributes": {},
+                 },
+                 {
+                     "name": "P_timer_00",
+@@ -706,8 +679,8 @@
+                             {
+                                 "texture index": 9,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -715,17 +688,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "T_left_00",
+@@ -757,7 +730,7 @@
+                     "tev k color 3 g": 255,
+                     "tev k color 3 b": 255,
+                     "tev k color 3 a": 255,
+-                    "attributes": {}
++                    "attributes": {},
+                 },
+                 {
+                     "name": "T_x_01",
+@@ -789,7 +762,7 @@
+                     "tev k color 3 g": 255,
+                     "tev k color 3 b": 255,
+                     "tev k color 3 a": 255,
+-                    "attributes": {}
++                    "attributes": {},
+                 },
+                 {
+                     "name": "P_marioIcon_00",
+@@ -826,8 +799,8 @@
+                             {
+                                 "texture index": 6,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -835,17 +808,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "T_coin_00",
+@@ -877,7 +850,7 @@
+                     "tev k color 3 g": 255,
+                     "tev k color 3 b": 255,
+                     "tev k color 3 a": 255,
+-                    "attributes": {}
++                    "attributes": {},
+                 },
+                 {
+                     "name": "P_coin_00",
+@@ -914,8 +887,8 @@
+                             {
+                                 "texture index": 0,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -923,17 +896,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "P_luijiIcon_00",
+@@ -970,8 +943,8 @@
+                             {
+                                 "texture index": 5,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -979,17 +952,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "T_x_02",
+@@ -1021,7 +994,7 @@
+                     "tev k color 3 g": 255,
+                     "tev k color 3 b": 255,
+                     "tev k color 3 a": 255,
+-                    "attributes": {}
++                    "attributes": {},
+                 },
+                 {
+                     "name": "T_left_01",
+@@ -1053,7 +1026,7 @@
+                     "tev k color 3 g": 255,
+                     "tev k color 3 b": 255,
+                     "tev k color 3 a": 255,
+-                    "attributes": {}
++                    "attributes": {},
+                 },
+                 {
+                     "name": "P_kinoB_00",
+@@ -1090,8 +1063,8 @@
+                             {
+                                 "texture index": 3,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -1099,17 +1072,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "T_x_03",
+@@ -1141,7 +1114,7 @@
+                     "tev k color 3 g": 255,
+                     "tev k color 3 b": 255,
+                     "tev k color 3 a": 255,
+-                    "attributes": {}
++                    "attributes": {},
+                 },
+                 {
+                     "name": "T_left_02",
+@@ -1173,7 +1146,7 @@
+                     "tev k color 3 g": 255,
+                     "tev k color 3 b": 255,
+                     "tev k color 3 a": 255,
+-                    "attributes": {}
++                    "attributes": {},
+                 },
+                 {
+                     "name": "P_kinoY_00",
+@@ -1210,8 +1183,8 @@
+                             {
+                                 "texture index": 4,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -1219,17 +1192,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "T_x_04",
+@@ -1261,7 +1234,7 @@
+                     "tev k color 3 g": 255,
+                     "tev k color 3 b": 255,
+                     "tev k color 3 a": 255,
+-                    "attributes": {}
++                    "attributes": {},
+                 },
+                 {
+                     "name": "T_left_03",
+@@ -1293,7 +1266,7 @@
+                     "tev k color 3 g": 255,
+                     "tev k color 3 b": 255,
+                     "tev k color 3 a": 255,
+-                    "attributes": {}
++                    "attributes": {},
+                 },
+                 {
+                     "name": "P_baseS_01",
+@@ -1330,8 +1303,8 @@
+                             {
+                                 "texture index": 8,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -1339,17 +1312,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "P_base_01",
+@@ -1386,8 +1359,8 @@
+                             {
+                                 "texture index": 8,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -1395,17 +1368,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "T_otaChuS_00",
+@@ -1437,7 +1410,7 @@
+                     "tev k color 3 g": 255,
+                     "tev k color 3 b": 255,
+                     "tev k color 3 a": 255,
+-                    "attributes": {}
++                    "attributes": {},
+                 },
+                 {
+                     "name": "T_otaChu_01",
+@@ -1469,7 +1442,7 @@
+                     "tev k color 3 g": 255,
+                     "tev k color 3 b": 255,
+                     "tev k color 3 a": 255,
+-                    "attributes": {}
++                    "attributes": {},
+                 },
+                 {
+                     "name": "P_otasukeIcon_00",
+@@ -1506,8 +1479,8 @@
+                             {
+                                 "texture index": 5,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -1515,17 +1488,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "P_kinopico_00",
+@@ -1562,8 +1535,8 @@
+                             {
+                                 "texture index": 10,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -1571,17 +1544,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "T_x_05",
+@@ -1613,7 +1586,7 @@
+                     "tev k color 3 g": 255,
+                     "tev k color 3 b": 255,
+                     "tev k color 3 a": 255,
+-                    "attributes": {}
++                    "attributes": {},
+                 },
+                 {
+                     "name": "T_left_04",
+@@ -1645,7 +1618,7 @@
+                     "tev k color 3 g": 255,
+                     "tev k color 3 b": 255,
+                     "tev k color 3 a": 255,
+-                    "attributes": {}
++                    "attributes": {},
+                 },
+                 {
+                     "name": "P_player_05",
+@@ -1682,8 +1655,8 @@
+                             {
+                                 "texture index": 11,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -1691,17 +1664,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "T_x_06",
+@@ -1733,7 +1706,7 @@
+                     "tev k color 3 g": 255,
+                     "tev k color 3 b": 255,
+                     "tev k color 3 a": 255,
+-                    "attributes": {}
++                    "attributes": {},
+                 },
+                 {
+                     "name": "T_left_05",
+@@ -1765,7 +1738,7 @@
+                     "tev k color 3 g": 255,
+                     "tev k color 3 b": 255,
+                     "tev k color 3 a": 255,
+-                    "attributes": {}
++                    "attributes": {},
+                 },
+                 {
+                     "name": "P_player_06",
+@@ -1802,8 +1775,8 @@
+                             {
+                                 "texture index": 12,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -1811,17 +1784,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "T_x_07",
+@@ -1853,7 +1826,7 @@
+                     "tev k color 3 g": 255,
+                     "tev k color 3 b": 255,
+                     "tev k color 3 a": 255,
+-                    "attributes": {}
++                    "attributes": {},
+                 },
+                 {
+                     "name": "T_left_06",
+@@ -1885,7 +1858,7 @@
+                     "tev k color 3 g": 255,
+                     "tev k color 3 b": 255,
+                     "tev k color 3 a": 255,
+-                    "attributes": {}
++                    "attributes": {},
+                 },
+                 {
+                     "name": "P_player_07",
+@@ -1922,8 +1895,8 @@
+                             {
+                                 "texture index": 13,
+                                 "s": 0,
+-                                "t": 0
+-                            }
++                                "t": 0,
++                            },
+                         ],
+                         "texture srts": [
+                             {
+@@ -1931,17 +1904,17 @@
+                                 "translate y": 0.0,
+                                 "rotate": 0.0,
+                                 "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
++                                "scale y": 1.0,
++                            },
+                         ],
+                         "texture uv gens": [
+                             {
+                                 "type": 1,
+                                 "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                                "matrix": 30,
++                            },
++                        ],
++                    },
+                 },
+                 {
+                     "name": "T_x_08",
+@@ -1973,7 +1946,7 @@
+                     "tev k color 3 g": 255,
+                     "tev k color 3 b": 255,
+                     "tev k color 3 a": 255,
+-                    "attributes": {}
++                    "attributes": {},
+                 },
+                 {
+                     "name": "T_left_07",
+@@ -2005,163 +1978,16 @@
+                     "tev k color 3 g": 255,
+                     "tev k color 3 b": 255,
+                     "tev k color 3 a": 255,
+-                    "attributes": {}
+-                },
+-                {
+-                    "name": "P_exIcon_00",
+-                    "tev color 0 r": 0,
+-                    "tev color 0 g": 0,
+-                    "tev color 0 b": 0,
+-                    "tev color 0 a": 0,
+-                    "tev color 1 r": 255,
+-                    "tev color 1 g": 255,
+-                    "tev color 1 b": 255,
+-                    "tev color 1 a": 255,
+-                    "tev color 2 r": 255,
+-                    "tev color 2 g": 255,
+-                    "tev color 2 b": 255,
+-                    "tev color 2 a": 255,
+-                    "tev k color 0 r": 255,
+-                    "tev k color 0 g": 255,
+-                    "tev k color 0 b": 255,
+-                    "tev k color 0 a": 255,
+-                    "tev k color 1 r": 255,
+-                    "tev k color 1 g": 255,
+-                    "tev k color 1 b": 255,
+-                    "tev k color 1 a": 255,
+-                    "tev k color 2 r": 255,
+-                    "tev k color 2 g": 255,
+-                    "tev k color 2 b": 255,
+-                    "tev k color 2 a": 255,
+-                    "tev k color 3 r": 255,
+-                    "tev k color 3 g": 255,
+-                    "tev k color 3 b": 255,
+-                    "tev k color 3 a": 255,
+-                    "attributes": {
+-                        "texture maps": [
+-                            {
+-                                "texture index": 14,
+-                                "s": 0,
+-                                "t": 0
+-                            },
+-                            {
+-                                "texture index": 15,
+-                                "s": 0,
+-                                "t": 0
+-                            },
+-                            {
+-                                "texture index": 16,
+-                                "s": 0,
+-                                "t": 0
+-                            },
+-                            {
+-                                "texture index": 17,
+-                                "s": 0,
+-                                "t": 0
+-                            },
+-                            {
+-                                "texture index": 18,
+-                                "s": 0,
+-                                "t": 0
+-                            },
+-                            {
+-                                "texture index": 19,
+-                                "s": 0,
+-                                "t": 0
+-                            },
+-                            {
+-                                "texture index": 20,
+-                                "s": 0,
+-                                "t": 0
+-                            },
+-                            {
+-                                "texture index": 21,
+-                                "s": 0,
+-                                "t": 0
+-                            }
+-                        ],
+-                        "texture srts": [
+-                            {
+-                                "translate x": 0.0,
+-                                "translate y": 0.0,
+-                                "rotate": 0.0,
+-                                "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
+-                        ],
+-                        "texture uv gens": [
+-                            {
+-                                "type": 1,
+-                                "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
++                    "attributes": {},
+                 },
+-                {
+-                    "name": "P_exIcon_01",
+-                    "tev color 0 r": 0,
+-                    "tev color 0 g": 0,
+-                    "tev color 0 b": 0,
+-                    "tev color 0 a": 0,
+-                    "tev color 1 r": 255,
+-                    "tev color 1 g": 255,
+-                    "tev color 1 b": 255,
+-                    "tev color 1 a": 255,
+-                    "tev color 2 r": 255,
+-                    "tev color 2 g": 255,
+-                    "tev color 2 b": 255,
+-                    "tev color 2 a": 255,
+-                    "tev k color 0 r": 255,
+-                    "tev k color 0 g": 255,
+-                    "tev k color 0 b": 255,
+-                    "tev k color 0 a": 255,
+-                    "tev k color 1 r": 255,
+-                    "tev k color 1 g": 255,
+-                    "tev k color 1 b": 255,
+-                    "tev k color 1 a": 255,
+-                    "tev k color 2 r": 255,
+-                    "tev k color 2 g": 255,
+-                    "tev k color 2 b": 255,
+-                    "tev k color 2 a": 255,
+-                    "tev k color 3 r": 255,
+-                    "tev k color 3 g": 255,
+-                    "tev k color 3 b": 255,
+-                    "tev k color 3 a": 255,
+-                    "attributes": {
+-                        "texture maps": [
+-                            {
+-                                "texture index": 22,
+-                                "s": 0,
+-                                "t": 0
+-                            }
+-                        ],
+-                        "texture srts": [
+-                            {
+-                                "translate x": 0.0,
+-                                "translate y": 0.0,
+-                                "rotate": 0.0,
+-                                "scale x": 1.0,
+-                                "scale y": 1.0
+-                            }
+-                        ],
+-                        "texture uv gens": [
+-                            {
+-                                "type": 1,
+-                                "source": 4,
+-                                "matrix": 30
+-                            }
+-                        ]
+-                    }
+-                }
+-            ]
++            ],
+         },
+         {
+             "magic": "pan1",
+             "flags": {
+                 "visible": true,
+                 "influenced alpha": false,
+-                "location adjust": false
++                "location adjust": false,
+             },
+             "base position": "center",
+             "opacity": 255,
+@@ -2183,7 +2009,7 @@
+                     "flags": {
+                         "visible": true,
+                         "influenced alpha": false,
+-                        "location adjust": false
++                        "location adjust": false,
+                     },
+                     "base position": "center right",
+                     "opacity": 255,
+@@ -2205,7 +2031,7 @@
+                             "flags": {
+                                 "visible": true,
+                                 "influenced alpha": true,
+-                                "location adjust": false
++                                "location adjust": false,
+                             },
+                             "base position": "center right",
+                             "opacity": 255,
+@@ -2227,7 +2053,7 @@
+                                     "flags": {
+                                         "visible": true,
+                                         "influenced alpha": true,
+-                                        "location adjust": true
++                                        "location adjust": true,
+                                     },
+                                     "base position": "center right",
+                                     "opacity": 255,
+@@ -2249,7 +2075,7 @@
+                                             "flags": {
+                                                 "visible": true,
+                                                 "influenced alpha": false,
+-                                                "location adjust": false
++                                                "location adjust": false,
+                                             },
+                                             "base position": "center right",
+                                             "opacity": 255,
+@@ -2271,7 +2097,7 @@
+                                             "font": 1,
+                                             "text position": "center right",
+                                             "text alignment": "unspecified",
+-                                            "text": "\uff11\uff12\uff13\uff14\uff15\uff16\uff17\uff18",
++                                            "text": "１２３４５６７８",
+                                             "top color r": 255,
+                                             "top color g": 255,
+                                             "top color b": 255,
+@@ -2283,18 +2109,18 @@
+                                             "font size x": 28.799999,
+                                             "font size y": 28.799999,
+                                             "character space": 0.0,
+-                                            "line space": 0.0
+-                                        }
+-                                    ]
+-                                }
+-                            ]
++                                            "line space": 0.0,
++                                        },
++                                    ],
++                                },
++                            ],
+                         },
+                         {
+                             "magic": "pan1",
+                             "flags": {
+                                 "visible": true,
+                                 "influenced alpha": true,
+-                                "location adjust": true
++                                "location adjust": true,
+                             },
+                             "base position": "center",
+                             "opacity": 255,
+@@ -2316,7 +2142,7 @@
+                                     "flags": {
+                                         "visible": true,
+                                         "influenced alpha": false,
+-                                        "location adjust": false
++                                        "location adjust": false,
+                                     },
+                                     "base position": "center",
+                                     "opacity": 255,
+@@ -2358,16 +2184,16 @@
+                                             "bottom left u": 0.0,
+                                             "bottom left v": 1.0,
+                                             "bottom right u": 1.0,
+-                                            "bottom right v": 1.0
+-                                        }
+-                                    ]
++                                            "bottom right v": 1.0,
++                                        },
++                                    ],
+                                 },
+                                 {
+                                     "magic": "txt1",
+                                     "flags": {
+                                         "visible": true,
+                                         "influenced alpha": false,
+-                                        "location adjust": false
++                                        "location adjust": false,
+                                     },
+                                     "base position": "center",
+                                     "opacity": 255,
+@@ -2389,7 +2215,7 @@
+                                     "font": 1,
+                                     "text position": "top right",
+                                     "text alignment": "unspecified",
+-                                    "text": "\uff19\uff19\uff19",
++                                    "text": "９９９",
+                                     "top color r": 255,
+                                     "top color g": 255,
+                                     "top color b": 255,
+@@ -2401,18 +2227,18 @@
+                                     "font size x": 28.799999,
+                                     "font size y": 28.799999,
+                                     "character space": 0.0,
+-                                    "line space": 0.0
+-                                }
+-                            ]
+-                        }
+-                    ]
++                                    "line space": 0.0,
++                                },
++                            ],
++                        },
++                    ],
+                 },
+                 {
+                     "magic": "pan1",
+                     "flags": {
+                         "visible": true,
+                         "influenced alpha": false,
+-                        "location adjust": false
++                        "location adjust": false,
+                     },
+                     "base position": "center left",
+                     "opacity": 255,
+@@ -2434,7 +2260,7 @@
+                             "flags": {
+                                 "visible": true,
+                                 "influenced alpha": true,
+-                                "location adjust": true
++                                "location adjust": true,
+                             },
+                             "base position": "center",
+                             "opacity": 255,
+@@ -2456,7 +2282,7 @@
+                                     "flags": {
+                                         "visible": true,
+                                         "influenced alpha": false,
+-                                        "location adjust": false
++                                        "location adjust": false,
+                                     },
+                                     "base position": "center left",
+                                     "opacity": 255,
+@@ -2498,8 +2324,8 @@
+                                             "bottom left u": 0.0,
+                                             "bottom left v": 1.0,
+                                             "bottom right u": 1.0,
+-                                            "bottom right v": 1.0
+-                                        }
++                                            "bottom right v": 1.0,
++                                        },
+                                     ],
+                                     "children": [
+                                         {
+@@ -2507,7 +2333,7 @@
+                                             "flags": {
+                                                 "visible": true,
+                                                 "influenced alpha": false,
+-                                                "location adjust": false
++                                                "location adjust": false,
+                                             },
+                                             "base position": "center left",
+                                             "opacity": 255,
+@@ -2549,16 +2375,16 @@
+                                                     "bottom left u": 0.0,
+                                                     "bottom left v": 1.0,
+                                                     "bottom right u": 1.0,
+-                                                    "bottom right v": 1.0
+-                                                }
+-                                            ]
++                                                    "bottom right v": 1.0,
++                                                },
++                                            ],
+                                         },
+                                         {
+                                             "magic": "txt1",
+                                             "flags": {
+                                                 "visible": true,
+                                                 "influenced alpha": false,
+-                                                "location adjust": false
++                                                "location adjust": false,
+                                             },
+                                             "base position": "center left",
+                                             "opacity": 255,
+@@ -2599,7 +2425,7 @@
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center left",
+                                                     "opacity": 255,
+@@ -2633,18 +2459,18 @@
+                                                     "font size x": 30.4,
+                                                     "font size y": 30.4,
+                                                     "character space": -2.0,
+-                                                    "line space": 1.0
+-                                                }
+-                                            ]
+-                                        }
+-                                    ]
++                                                    "line space": 1.0,
++                                                },
++                                            ],
++                                        },
++                                    ],
+                                 },
+                                 {
+                                     "magic": "pic1",
+                                     "flags": {
+                                         "visible": true,
+                                         "influenced alpha": false,
+-                                        "location adjust": false
++                                        "location adjust": false,
+                                     },
+                                     "base position": "center",
+                                     "opacity": 255,
+@@ -2686,18 +2512,18 @@
+                                             "bottom left u": 0.0,
+                                             "bottom left v": 1.0,
+                                             "bottom right u": 1.0,
+-                                            "bottom right v": 1.0
+-                                        }
+-                                    ]
+-                                }
+-                            ]
++                                            "bottom right v": 1.0,
++                                        },
++                                    ],
++                                },
++                            ],
+                         },
+                         {
+                             "magic": "pan1",
+                             "flags": {
+                                 "visible": true,
+                                 "influenced alpha": true,
+-                                "location adjust": false
++                                "location adjust": false,
+                             },
+                             "base position": "center left",
+                             "opacity": 255,
+@@ -2719,7 +2545,7 @@
+                                     "flags": {
+                                         "visible": true,
+                                         "influenced alpha": true,
+-                                        "location adjust": true
++                                        "location adjust": true,
+                                     },
+                                     "base position": "center",
+                                     "opacity": 255,
+@@ -2741,7 +2567,7 @@
+                                             "flags": {
+                                                 "visible": true,
+                                                 "influenced alpha": false,
+-                                                "location adjust": false
++                                                "location adjust": false,
+                                             },
+                                             "base position": "center",
+                                             "opacity": 255,
+@@ -2783,8 +2609,8 @@
+                                                     "bottom left u": 0.0,
+                                                     "bottom left v": 1.0,
+                                                     "bottom right u": 1.0,
+-                                                    "bottom right v": 1.0
+-                                                }
++                                                    "bottom right v": 1.0,
++                                                },
+                                             ],
+                                             "children": [
+                                                 {
+@@ -2792,7 +2618,7 @@
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center left",
+                                                     "opacity": 255,
+@@ -2826,14 +2652,14 @@
+                                                     "font size x": 44.799999,
+                                                     "font size y": 44.799999,
+                                                     "character space": 0.0,
+-                                                    "line space": 0.0
++                                                    "line space": 0.0,
+                                                 },
+                                                 {
+                                                     "magic": "txt1",
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center left",
+                                                     "opacity": 255,
+@@ -2867,14 +2693,14 @@
+                                                     "font size x": 44.799999,
+                                                     "font size y": 44.799999,
+                                                     "character space": -3.0,
+-                                                    "line space": 0.0
++                                                    "line space": 0.0,
+                                                 },
+                                                 {
+                                                     "magic": "pan1",
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center",
+                                                     "opacity": 255,
+@@ -2889,16 +2715,16 @@
+                                                     "scale x": 1.0,
+                                                     "scale y": 1.0,
+                                                     "size x": 100.0,
+-                                                    "size y": 44.0
+-                                                }
+-                                            ]
++                                                    "size y": 44.0,
++                                                },
++                                            ],
+                                         },
+                                         {
+                                             "magic": "pic1",
+                                             "flags": {
+                                                 "visible": true,
+                                                 "influenced alpha": false,
+-                                                "location adjust": false
++                                                "location adjust": false,
+                                             },
+                                             "base position": "center",
+                                             "opacity": 255,
+@@ -2940,8 +2766,8 @@
+                                                     "bottom left u": 0.0,
+                                                     "bottom left v": 1.0,
+                                                     "bottom right u": 1.0,
+-                                                    "bottom right v": 1.0
+-                                                }
++                                                    "bottom right v": 1.0,
++                                                },
+                                             ],
+                                             "children": [
+                                                 {
+@@ -2949,7 +2775,7 @@
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center left",
+                                                     "opacity": 255,
+@@ -2983,14 +2809,14 @@
+                                                     "font size x": 48.0,
+                                                     "font size y": 48.0,
+                                                     "character space": 0.0,
+-                                                    "line space": 0.0
++                                                    "line space": 0.0,
+                                                 },
+                                                 {
+                                                     "magic": "txt1",
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center left",
+                                                     "opacity": 255,
+@@ -3024,14 +2850,14 @@
+                                                     "font size x": 44.799999,
+                                                     "font size y": 44.799999,
+                                                     "character space": -3.0,
+-                                                    "line space": 0.0
++                                                    "line space": 0.0,
+                                                 },
+                                                 {
+                                                     "magic": "pan1",
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center",
+                                                     "opacity": 255,
+@@ -3046,16 +2872,16 @@
+                                                     "scale x": 1.0,
+                                                     "scale y": 1.0,
+                                                     "size x": 107.0,
+-                                                    "size y": 48.0
+-                                                }
+-                                            ]
++                                                    "size y": 48.0,
++                                                },
++                                            ],
+                                         },
+                                         {
+                                             "magic": "pic1",
+                                             "flags": {
+                                                 "visible": true,
+                                                 "influenced alpha": false,
+-                                                "location adjust": false
++                                                "location adjust": false,
+                                             },
+                                             "base position": "center",
+                                             "opacity": 255,
+@@ -3097,8 +2923,8 @@
+                                                     "bottom left u": 0.0,
+                                                     "bottom left v": 1.0,
+                                                     "bottom right u": 1.0,
+-                                                    "bottom right v": 1.0
+-                                                }
++                                                    "bottom right v": 1.0,
++                                                },
+                                             ],
+                                             "children": [
+                                                 {
+@@ -3106,7 +2932,7 @@
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center left",
+                                                     "opacity": 255,
+@@ -3140,14 +2966,14 @@
+                                                     "font size x": 44.799999,
+                                                     "font size y": 44.799999,
+                                                     "character space": 0.0,
+-                                                    "line space": 0.0
++                                                    "line space": 0.0,
+                                                 },
+                                                 {
+                                                     "magic": "txt1",
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center left",
+                                                     "opacity": 255,
+@@ -3181,14 +3007,14 @@
+                                                     "font size x": 44.799999,
+                                                     "font size y": 44.799999,
+                                                     "character space": -3.0,
+-                                                    "line space": 0.0
++                                                    "line space": 0.0,
+                                                 },
+                                                 {
+                                                     "magic": "pan1",
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center",
+                                                     "opacity": 255,
+@@ -3203,16 +3029,16 @@
+                                                     "scale x": 1.0,
+                                                     "scale y": 1.0,
+                                                     "size x": 100.0,
+-                                                    "size y": 44.0
+-                                                }
+-                                            ]
++                                                    "size y": 44.0,
++                                                },
++                                            ],
+                                         },
+                                         {
+                                             "magic": "pic1",
+                                             "flags": {
+                                                 "visible": true,
+                                                 "influenced alpha": false,
+-                                                "location adjust": false
++                                                "location adjust": false,
+                                             },
+                                             "base position": "center",
+                                             "opacity": 255,
+@@ -3254,8 +3080,8 @@
+                                                     "bottom left u": 0.0,
+                                                     "bottom left v": 1.0,
+                                                     "bottom right u": 1.0,
+-                                                    "bottom right v": 1.0
+-                                                }
++                                                    "bottom right v": 1.0,
++                                                },
+                                             ],
+                                             "children": [
+                                                 {
+@@ -3263,7 +3089,7 @@
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center left",
+                                                     "opacity": 255,
+@@ -3297,14 +3123,14 @@
+                                                     "font size x": 44.799999,
+                                                     "font size y": 44.799999,
+                                                     "character space": 0.0,
+-                                                    "line space": 0.0
++                                                    "line space": 0.0,
+                                                 },
+                                                 {
+                                                     "magic": "txt1",
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center left",
+                                                     "opacity": 255,
+@@ -3338,14 +3164,14 @@
+                                                     "font size x": 44.799999,
+                                                     "font size y": 44.799999,
+                                                     "character space": -3.0,
+-                                                    "line space": 0.0
++                                                    "line space": 0.0,
+                                                 },
+                                                 {
+                                                     "magic": "pan1",
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center",
+                                                     "opacity": 255,
+@@ -3360,16 +3186,16 @@
+                                                     "scale x": 1.0,
+                                                     "scale y": 1.0,
+                                                     "size x": 100.0,
+-                                                    "size y": 44.0
+-                                                }
+-                                            ]
++                                                    "size y": 44.0,
++                                                },
++                                            ],
+                                         },
+                                         {
+                                             "magic": "pic1",
+                                             "flags": {
+                                                 "visible": true,
+                                                 "influenced alpha": false,
+-                                                "location adjust": false
++                                                "location adjust": false,
+                                             },
+                                             "base position": "center",
+                                             "opacity": 255,
+@@ -3411,8 +3237,8 @@
+                                                     "bottom left u": 0.0,
+                                                     "bottom left v": 1.0,
+                                                     "bottom right u": 1.0,
+-                                                    "bottom right v": 1.0
+-                                                }
++                                                    "bottom right v": 1.0,
++                                                },
+                                             ],
+                                             "children": [
+                                                 {
+@@ -3420,7 +3246,7 @@
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center left",
+                                                     "opacity": 255,
+@@ -3454,14 +3280,14 @@
+                                                     "font size x": 44.799999,
+                                                     "font size y": 44.799999,
+                                                     "character space": 0.0,
+-                                                    "line space": 0.0
++                                                    "line space": 0.0,
+                                                 },
+                                                 {
+                                                     "magic": "txt1",
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center left",
+                                                     "opacity": 255,
+@@ -3495,14 +3321,14 @@
+                                                     "font size x": 44.799999,
+                                                     "font size y": 44.799999,
+                                                     "character space": -3.0,
+-                                                    "line space": 0.0
++                                                    "line space": 0.0,
+                                                 },
+                                                 {
+                                                     "magic": "pan1",
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center",
+                                                     "opacity": 255,
+@@ -3517,16 +3343,16 @@
+                                                     "scale x": 1.0,
+                                                     "scale y": 1.0,
+                                                     "size x": 100.0,
+-                                                    "size y": 44.0
+-                                                }
+-                                            ]
++                                                    "size y": 44.0,
++                                                },
++                                            ],
+                                         },
+                                         {
+                                             "magic": "pic1",
+                                             "flags": {
+                                                 "visible": true,
+                                                 "influenced alpha": false,
+-                                                "location adjust": false
++                                                "location adjust": false,
+                                             },
+                                             "base position": "center",
+                                             "opacity": 255,
+@@ -3568,8 +3394,8 @@
+                                                     "bottom left u": 0.0,
+                                                     "bottom left v": 1.0,
+                                                     "bottom right u": 1.0,
+-                                                    "bottom right v": 1.0
+-                                                }
++                                                    "bottom right v": 1.0,
++                                                },
+                                             ],
+                                             "children": [
+                                                 {
+@@ -3577,7 +3403,7 @@
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center left",
+                                                     "opacity": 255,
+@@ -3611,14 +3437,14 @@
+                                                     "font size x": 44.799999,
+                                                     "font size y": 44.799999,
+                                                     "character space": 0.0,
+-                                                    "line space": 0.0
++                                                    "line space": 0.0,
+                                                 },
+                                                 {
+                                                     "magic": "txt1",
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center left",
+                                                     "opacity": 255,
+@@ -3652,14 +3478,14 @@
+                                                     "font size x": 44.799999,
+                                                     "font size y": 44.799999,
+                                                     "character space": -3.0,
+-                                                    "line space": 0.0
++                                                    "line space": 0.0,
+                                                 },
+                                                 {
+                                                     "magic": "pan1",
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center",
+                                                     "opacity": 255,
+@@ -3674,16 +3500,16 @@
+                                                     "scale x": 1.0,
+                                                     "scale y": 1.0,
+                                                     "size x": 100.0,
+-                                                    "size y": 44.0
+-                                                }
+-                                            ]
++                                                    "size y": 44.0,
++                                                },
++                                            ],
+                                         },
+                                         {
+                                             "magic": "pic1",
+                                             "flags": {
+                                                 "visible": true,
+                                                 "influenced alpha": false,
+-                                                "location adjust": false
++                                                "location adjust": false,
+                                             },
+                                             "base position": "center",
+                                             "opacity": 255,
+@@ -3725,8 +3551,8 @@
+                                                     "bottom left u": 0.0,
+                                                     "bottom left v": 1.0,
+                                                     "bottom right u": 1.0,
+-                                                    "bottom right v": 1.0
+-                                                }
++                                                    "bottom right v": 1.0,
++                                                },
+                                             ],
+                                             "children": [
+                                                 {
+@@ -3734,7 +3560,7 @@
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center left",
+                                                     "opacity": 255,
+@@ -3768,14 +3594,14 @@
+                                                     "font size x": 44.799999,
+                                                     "font size y": 44.799999,
+                                                     "character space": 0.0,
+-                                                    "line space": 0.0
++                                                    "line space": 0.0,
+                                                 },
+                                                 {
+                                                     "magic": "txt1",
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center left",
+                                                     "opacity": 255,
+@@ -3809,14 +3635,14 @@
+                                                     "font size x": 44.799999,
+                                                     "font size y": 44.799999,
+                                                     "character space": -3.0,
+-                                                    "line space": 0.0
++                                                    "line space": 0.0,
+                                                 },
+                                                 {
+                                                     "magic": "pan1",
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center",
+                                                     "opacity": 255,
+@@ -3831,16 +3657,16 @@
+                                                     "scale x": 1.0,
+                                                     "scale y": 1.0,
+                                                     "size x": 100.0,
+-                                                    "size y": 44.0
+-                                                }
+-                                            ]
++                                                    "size y": 44.0,
++                                                },
++                                            ],
+                                         },
+                                         {
+                                             "magic": "pic1",
+                                             "flags": {
+                                                 "visible": true,
+                                                 "influenced alpha": false,
+-                                                "location adjust": false
++                                                "location adjust": false,
+                                             },
+                                             "base position": "center",
+                                             "opacity": 255,
+@@ -3882,8 +3708,8 @@
+                                                     "bottom left u": 0.0,
+                                                     "bottom left v": 1.0,
+                                                     "bottom right u": 1.0,
+-                                                    "bottom right v": 1.0
+-                                                }
++                                                    "bottom right v": 1.0,
++                                                },
+                                             ],
+                                             "children": [
+                                                 {
+@@ -3891,7 +3717,7 @@
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center left",
+                                                     "opacity": 255,
+@@ -3925,14 +3751,14 @@
+                                                     "font size x": 44.799999,
+                                                     "font size y": 44.799999,
+                                                     "character space": 0.0,
+-                                                    "line space": 0.0
++                                                    "line space": 0.0,
+                                                 },
+                                                 {
+                                                     "magic": "txt1",
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center left",
+                                                     "opacity": 255,
+@@ -3966,14 +3792,14 @@
+                                                     "font size x": 44.799999,
+                                                     "font size y": 44.799999,
+                                                     "character space": -3.0,
+-                                                    "line space": 0.0
++                                                    "line space": 0.0,
+                                                 },
+                                                 {
+                                                     "magic": "pan1",
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center",
+                                                     "opacity": 255,
+@@ -3988,20 +3814,20 @@
+                                                     "scale x": 1.0,
+                                                     "scale y": 1.0,
+                                                     "size x": 100.0,
+-                                                    "size y": 44.0
+-                                                }
+-                                            ]
+-                                        }
+-                                    ]
+-                                }
+-                            ]
++                                                    "size y": 44.0,
++                                                },
++                                            ],
++                                        },
++                                    ],
++                                },
++                            ],
+                         },
+                         {
+                             "magic": "pan1",
+                             "flags": {
+                                 "visible": true,
+                                 "influenced alpha": true,
+-                                "location adjust": true
++                                "location adjust": true,
+                             },
+                             "base position": "center",
+                             "opacity": 255,
+@@ -4023,7 +3849,7 @@
+                                     "flags": {
+                                         "visible": true,
+                                         "influenced alpha": false,
+-                                        "location adjust": false
++                                        "location adjust": false,
+                                     },
+                                     "base position": "center left",
+                                     "opacity": 255,
+@@ -4065,16 +3891,16 @@
+                                             "bottom left u": 0.0,
+                                             "bottom left v": 1.0,
+                                             "bottom right u": 1.0,
+-                                            "bottom right v": 1.0
+-                                        }
+-                                    ]
++                                            "bottom right v": 1.0,
++                                        },
++                                    ],
+                                 },
+                                 {
+                                     "magic": "pic1",
+                                     "flags": {
+                                         "visible": true,
+                                         "influenced alpha": false,
+-                                        "location adjust": false
++                                        "location adjust": false,
+                                     },
+                                     "base position": "center left",
+                                     "opacity": 255,
+@@ -4116,16 +3942,16 @@
+                                             "bottom left u": 0.0,
+                                             "bottom left v": 1.0,
+                                             "bottom right u": 1.0,
+-                                            "bottom right v": 1.0
+-                                        }
+-                                    ]
++                                            "bottom right v": 1.0,
++                                        },
++                                    ],
+                                 },
+                                 {
+                                     "magic": "pan1",
+                                     "flags": {
+                                         "visible": true,
+                                         "influenced alpha": false,
+-                                        "location adjust": false
++                                        "location adjust": false,
+                                     },
+                                     "base position": "center left",
+                                     "opacity": 255,
+@@ -4147,7 +3973,7 @@
+                                             "flags": {
+                                                 "visible": true,
+                                                 "influenced alpha": false,
+-                                                "location adjust": false
++                                                "location adjust": false,
+                                             },
+                                             "base position": "center left",
+                                             "opacity": 0,
+@@ -4169,7 +3995,7 @@
+                                             "font": 0,
+                                             "text position": "center left",
+                                             "text alignment": "unspecified",
+-                                            "text": "\u2460\u3067\u4e2d\u65ad",
++                                            "text": "①で中断",
+                                             "top color r": 177,
+                                             "top color g": 173,
+                                             "top color b": 173,
+@@ -4181,7 +4007,7 @@
+                                             "font size x": 30.4,
+                                             "font size y": 30.4,
+                                             "character space": 2.5,
+-                                            "line space": 0.0
++                                            "line space": 0.0,
+                                         },
+                                         {
+                                             "magic": "usd1",
+@@ -4189,19 +4015,19 @@
+                                                 {
+                                                     "name": "shadow",
+                                                     "value": [
+-                                                        1
++                                                        1,
+                                                     ],
+                                                     "count": 1,
+-                                                    "type": "u32"
+-                                                }
+-                                            ]
++                                                    "type": "u32",
++                                                },
++                                            ],
+                                         },
+                                         {
+                                             "magic": "txt1",
+                                             "flags": {
+                                                 "visible": true,
+                                                 "influenced alpha": false,
+-                                                "location adjust": false
++                                                "location adjust": false,
+                                             },
+                                             "base position": "center left",
+                                             "opacity": 255,
+@@ -4223,7 +4049,7 @@
+                                             "font": 0,
+                                             "text position": "center left",
+                                             "text alignment": "unspecified",
+-                                            "text": "\u2460\u3067\u4e2d\u65ad",
++                                            "text": "①で中断",
+                                             "top color r": 255,
+                                             "top color g": 255,
+                                             "top color b": 255,
+@@ -4235,18 +4061,18 @@
+                                             "font size x": 30.4,
+                                             "font size y": 30.4,
+                                             "character space": 2.5,
+-                                            "line space": 0.0
+-                                        }
+-                                    ]
+-                                }
+-                            ]
++                                            "line space": 0.0,
++                                        },
++                                    ],
++                                },
++                            ],
+                         },
+                         {
+                             "magic": "pan1",
+                             "flags": {
+                                 "visible": true,
+                                 "influenced alpha": true,
+-                                "location adjust": false
++                                "location adjust": false,
+                             },
+                             "base position": "center left",
+                             "opacity": 255,
+@@ -4268,7 +4094,7 @@
+                                     "flags": {
+                                         "visible": true,
+                                         "influenced alpha": true,
+-                                        "location adjust": true
++                                        "location adjust": true,
+                                     },
+                                     "base position": "center",
+                                     "opacity": 255,
+@@ -4290,7 +4116,7 @@
+                                             "flags": {
+                                                 "visible": true,
+                                                 "influenced alpha": false,
+-                                                "location adjust": false
++                                                "location adjust": false,
+                                             },
+                                             "base position": "center",
+                                             "opacity": 255,
+@@ -4332,16 +4158,16 @@
+                                                     "bottom left u": 0.0,
+                                                     "bottom left v": 1.0,
+                                                     "bottom right u": 1.0,
+-                                                    "bottom right v": 1.0
+-                                                }
+-                                            ]
++                                                    "bottom right v": 1.0,
++                                                },
++                                            ],
+                                         },
+                                         {
+                                             "magic": "txt1",
+                                             "flags": {
+                                                 "visible": true,
+                                                 "influenced alpha": false,
+-                                                "location adjust": false
++                                                "location adjust": false,
+                                             },
+                                             "base position": "center left",
+                                             "opacity": 255,
+@@ -4375,14 +4201,14 @@
+                                             "font size x": 38.400002,
+                                             "font size y": 38.400002,
+                                             "character space": -3.0,
+-                                            "line space": 0.0
++                                            "line space": 0.0,
+                                         },
+                                         {
+                                             "magic": "pan1",
+                                             "flags": {
+                                                 "visible": true,
+                                                 "influenced alpha": false,
+-                                                "location adjust": false
++                                                "location adjust": false,
+                                             },
+                                             "base position": "center",
+                                             "opacity": 255,
+@@ -4397,16 +4223,16 @@
+                                             "scale x": 1.0,
+                                             "scale y": 1.0,
+                                             "size x": 70.0,
+-                                            "size y": 40.0
+-                                        }
+-                                    ]
++                                            "size y": 40.0,
++                                        },
++                                    ],
+                                 },
+                                 {
+                                     "magic": "pan1",
+                                     "flags": {
+                                         "visible": true,
+                                         "influenced alpha": true,
+-                                        "location adjust": true
++                                        "location adjust": true,
+                                     },
+                                     "base position": "center left",
+                                     "opacity": 255,
+@@ -4428,7 +4254,7 @@
+                                             "flags": {
+                                                 "visible": true,
+                                                 "influenced alpha": true,
+-                                                "location adjust": false
++                                                "location adjust": false,
+                                             },
+                                             "base position": "center",
+                                             "opacity": 255,
+@@ -4450,7 +4276,7 @@
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center",
+                                                     "opacity": 255,
+@@ -4492,16 +4318,16 @@
+                                                             "bottom left u": 0.0,
+                                                             "bottom left v": 1.0,
+                                                             "bottom right u": 1.0,
+-                                                            "bottom right v": 1.0
+-                                                        }
+-                                                    ]
++                                                            "bottom right v": 1.0,
++                                                        },
++                                                    ],
+                                                 },
+                                                 {
+                                                     "magic": "pic1",
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center",
+                                                     "opacity": 255,
+@@ -4543,18 +4369,18 @@
+                                                             "bottom left u": 0.0,
+                                                             "bottom left v": 1.0,
+                                                             "bottom right u": 1.0,
+-                                                            "bottom right v": 1.0
+-                                                        }
+-                                                    ]
+-                                                }
+-                                            ]
++                                                            "bottom right v": 1.0,
++                                                        },
++                                                    ],
++                                                },
++                                            ],
+                                         },
+                                         {
+                                             "magic": "pan1",
+                                             "flags": {
+                                                 "visible": true,
+                                                 "influenced alpha": true,
+-                                                "location adjust": false
++                                                "location adjust": false,
+                                             },
+                                             "base position": "center",
+                                             "opacity": 255,
+@@ -4576,7 +4402,7 @@
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center",
+                                                     "opacity": 255,
+@@ -4618,16 +4444,16 @@
+                                                             "bottom left u": 0.0,
+                                                             "bottom left v": 1.0,
+                                                             "bottom right u": 1.0,
+-                                                            "bottom right v": 1.0
+-                                                        }
+-                                                    ]
++                                                            "bottom right v": 1.0,
++                                                        },
++                                                    ],
+                                                 },
+                                                 {
+                                                     "magic": "pic1",
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center",
+                                                     "opacity": 255,
+@@ -4669,18 +4495,18 @@
+                                                             "bottom left u": 0.0,
+                                                             "bottom left v": 1.0,
+                                                             "bottom right u": 1.0,
+-                                                            "bottom right v": 1.0
+-                                                        }
+-                                                    ]
+-                                                }
+-                                            ]
++                                                            "bottom right v": 1.0,
++                                                        },
++                                                    ],
++                                                },
++                                            ],
+                                         },
+                                         {
+                                             "magic": "pan1",
+                                             "flags": {
+                                                 "visible": true,
+                                                 "influenced alpha": true,
+-                                                "location adjust": false
++                                                "location adjust": false,
+                                             },
+                                             "base position": "center",
+                                             "opacity": 255,
+@@ -4702,7 +4528,7 @@
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center",
+                                                     "opacity": 255,
+@@ -4744,16 +4570,16 @@
+                                                             "bottom left u": 0.0,
+                                                             "bottom left v": 1.0,
+                                                             "bottom right u": 1.0,
+-                                                            "bottom right v": 1.0
+-                                                        }
+-                                                    ]
++                                                            "bottom right v": 1.0,
++                                                        },
++                                                    ],
+                                                 },
+                                                 {
+                                                     "magic": "pic1",
+                                                     "flags": {
+                                                         "visible": true,
+                                                         "influenced alpha": false,
+-                                                        "location adjust": false
++                                                        "location adjust": false,
+                                                     },
+                                                     "base position": "center",
+                                                     "opacity": 255,
+@@ -4795,123 +4621,19 @@
+                                                             "bottom left u": 0.0,
+                                                             "bottom left v": 1.0,
+                                                             "bottom right u": 1.0,
+-                                                            "bottom right v": 1.0
+-                                                        }
+-                                                    ]
+-                                                }
+-                                            ]
+-                                        }
+-                                    ]
+-                                }
+-                            ]
+-                        }
+-                    ]
+-                },
+-                {
+-                    "magic": "pic1",
+-                    "flags": {
+-                        "visible": false,
+-                        "influenced alpha": false,
+-                        "location adjust": false
+-                    },
+-                    "base position": "center",
+-                    "opacity": 255,
+-                    "name": "P_exIcon_00",
+-                    "user data": "",
+-                    "translation x": 300.0,
+-                    "translation y": 1.25,
+-                    "translation z": 0.0,
+-                    "rotation x": 0.0,
+-                    "rotation y": 0.0,
+-                    "rotation z": 0.0,
+-                    "scale x": 0.65,
+-                    "scale y": 0.65,
+-                    "size x": 48.0,
+-                    "size y": 48.0,
+-                    "vertex color top left r": 255,
+-                    "vertex color top left g": 255,
+-                    "vertex color top left b": 255,
+-                    "vertex color top left a": 255,
+-                    "vertex color top right r": 255,
+-                    "vertex color top right g": 255,
+-                    "vertex color top right b": 255,
+-                    "vertex color top right a": 255,
+-                    "vertex color bottom left r": 255,
+-                    "vertex color bottom left g": 255,
+-                    "vertex color bottom left b": 255,
+-                    "vertex color bottom left a": 255,
+-                    "vertex color bottom right r": 255,
+-                    "vertex color bottom right g": 255,
+-                    "vertex color bottom right b": 255,
+-                    "vertex color bottom right a": 255,
+-                    "material": 44,
+-                    "uv sets": [
+-                        {
+-                            "top left u": 0.0,
+-                            "top left v": 0.0,
+-                            "top right u": 1.0,
+-                            "top right v": 0.0,
+-                            "bottom left u": 0.0,
+-                            "bottom left v": 1.0,
+-                            "bottom right u": 1.0,
+-                            "bottom right v": 1.0
+-                        }
++                                                            "bottom right v": 1.0,
++                                                        },
++                                                    ],
++                                                },
++                                            ],
++                                        },
++                                    ],
++                                },
++                            ],
++                        },
+                     ],
+-                    "children": []
+                 },
+-                {
+-                    "magic": "pic1",
+-                    "flags": {
+-                        "visible": false,
+-                        "influenced alpha": false,
+-                        "location adjust": false
+-                    },
+-                    "base position": "center",
+-                    "opacity": 255,
+-                    "name": "P_exIcon_01",
+-                    "user data": "",
+-                    "translation x": 300.0,
+-                    "translation y": 1.25,
+-                    "translation z": 0.0,
+-                    "rotation x": 0.0,
+-                    "rotation y": 0.0,
+-                    "rotation z": 0.0,
+-                    "scale x": 0.65,
+-                    "scale y": 0.65,
+-                    "size x": 48.0,
+-                    "size y": 48.0,
+-                    "vertex color top left r": 255,
+-                    "vertex color top left g": 255,
+-                    "vertex color top left b": 255,
+-                    "vertex color top left a": 255,
+-                    "vertex color top right r": 255,
+-                    "vertex color top right g": 255,
+-                    "vertex color top right b": 255,
+-                    "vertex color top right a": 255,
+-                    "vertex color bottom left r": 255,
+-                    "vertex color bottom left g": 255,
+-                    "vertex color bottom left b": 255,
+-                    "vertex color bottom left a": 255,
+-                    "vertex color bottom right r": 255,
+-                    "vertex color bottom right g": 255,
+-                    "vertex color bottom right b": 255,
+-                    "vertex color bottom right a": 255,
+-                    "material": 45,
+-                    "uv sets": [
+-                        {
+-                            "top left u": 0.0,
+-                            "top left v": 0.0,
+-                            "top right u": 1.0,
+-                            "top right v": 0.0,
+-                            "bottom left u": 0.0,
+-                            "bottom left v": 1.0,
+-                            "bottom right u": 1.0,
+-                            "bottom right v": 1.0
+-                        }
+-                    ],
+-                    "children": []
+-                }
+-            ]
++            ],
+         },
+         {
+             "magic": "grp1",
+@@ -4923,11 +4645,11 @@
+                     "name": "C00_inMarioCoin",
+                     "panes": [
+                         {
+-                            "name": "N_otasukeInfo_00"
+-                        }
+-                    ]
+-                }
+-            ]
+-        }
+-    ]
++                            "name": "N_otasukeInfo_00",
++                        },
++                    ],
++                },
++            ],
++        },
++    ],
+ }
+\ No newline at end of file
+diff --git a/source/nw4r/lyt/TexMap.h b/source/nw4r/lyt/TexMap.h
+index cfcd740..c6a85e6 100644
+--- a/source/nw4r/lyt/TexMap.h
++++ b/source/nw4r/lyt/TexMap.h
+@@ -67,6 +67,7 @@ public:
+ 
+     void ReplaceImage(const TexMap&);
+     void ReplaceImage(const GXTexObj&);
++    [[nsmbw(0x802B4C60)]]
+     void ReplaceImage(TPLPalette*, u32);
+     void ReplaceImage(const TPLDescriptor*);
+ 
+diff --git a/source/revolution/tpl.h b/source/revolution/tpl.h
+index c3f8cf4..803fd02 100644
+--- a/source/revolution/tpl.h
++++ b/source/revolution/tpl.h
+@@ -5,4 +5,8 @@ EXTERN_C_START
+ struct TPLPalette;
+ struct TPLDescriptor;
+ 
++/* 0x802281D0 */
++[[nsmbw(0x802281D0)]]
++void TPLBind(TPLPalette* pal);
++
+ EXTERN_C_END
+diff --git a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.cpp b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.cpp
+index 18b9bab..0da1a71 100644
+--- a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.cpp
++++ b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.cpp
+@@ -81,10 +81,8 @@ bool dCharacterChangeSelectContents_c::createLayout() {
+     return ret;
+ }
+ 
+-// NSMBWRecomp: extra character portraits, from hidden panes P_exProf_00..08. They are shown on
+-// the Blue Toad picture panes, whose own texture is put back for Blue Toad.
+-static nw4r::lyt::TexMap l_extraPortrait[EXTRA_CHARA_COUNT];
+-static bool              l_extraPortraitValid[EXTRA_CHARA_COUNT];
++// NSMBWRecomp: extra character portraits (dExtraChara::getIcon) go on the Blue Toad panes, whose
++// own texture is put back for Blue Toad.
+ static nw4r::lyt::TexMap mBlueToadTexMap[2]; // the same TPL in every instance
+ 
+ void dCharacterChangeSelectContents_c::setExtraPortrait(
+@@ -99,8 +97,10 @@ void dCharacterChangeSelectContents_c::setExtraPortrait(
+     if (material == nullptr) {
+         return;
+     }
+-    if (extra >= 0 && extra < EXTRA_CHARA_COUNT && l_extraPortraitValid[extra]) {
+-        material->SetTexture(0, l_extraPortrait[extra]);
++    if (TPLPalette* portrait = dExtraChara::getIcon(static_cast<EXTRA_CHARA_e>(extra + 1), true)) {
++        nw4r::lyt::TexMap texMap = mBlueToadTexMap[side];
++        texMap.ReplaceImage(portrait, 0);
++        material->SetTexture(0, texMap);
+     } else {
+         material->SetTexture(0, mBlueToadTexMap[side]);
+     }
+@@ -108,19 +108,6 @@ void dCharacterChangeSelectContents_c::setExtraPortrait(
+ }
+ 
+ void dCharacterChangeSelectContents_c::loadExtraPortraits() {
+-    // Textures 0-7 on P_exProf_00, 8 on P_exProf_01 (one material, several texture maps)
+-    nw4r::lyt::Pane* panes[2] = {
+-        mpRootPane->FindPaneByName("P_exProf_00", true),
+-        mpRootPane->FindPaneByName("P_exProf_01", true)
+-    };
+-    for (int i = 0; i < EXTRA_CHARA_COUNT; i++) {
+-        nw4r::lyt::Pane* pane   = panes[i / 8];
+-        l_extraPortraitValid[i] = pane != nullptr && pane->GetMaterial() != nullptr &&
+-                                  pane->GetMaterial()->GetTextureNum() > static_cast<u8>(i % 8);
+-        if (l_extraPortraitValid[i]) {
+-            l_extraPortrait[i] = *pane->GetMaterial()->GetTexturePtr(i % 8);
+-        }
+-    }
+     for (int side = 0; side < 2; side++) {
+         mBlueToadTexMap[side] = *mpaPictures[4 + side]->GetMaterial()->GetTexturePtr(0);
+     }
+diff --git a/source/wiimj2d/d_player/d_layouts/d_gamedisplay.cpp b/source/wiimj2d/d_player/d_layouts/d_gamedisplay.cpp
+index 917c9ec..606a532 100644
+--- a/source/wiimj2d/d_player/d_layouts/d_gamedisplay.cpp
++++ b/source/wiimj2d/d_player/d_layouts/d_gamedisplay.cpp
+@@ -341,33 +341,9 @@ bool dGameDisplay_c::createLayout() {
+         maIconScale[i] = mpaPictures[cPlayerPictureIndex[i]]->GetScale();
+     }
+ 
+-    // NSMBWRecomp: the extra characters' icons (hidden panes P_exIcon_00..08)
+-    loadExtraIcons(mpRootPane);
+-
+     return true;
+ }
+ 
+-// NSMBWRecomp: extra character icons, taken from hidden panes in gameScene.brlyt
+-static nw4r::lyt::TexMap l_extraIconTexMap[EXTRA_CHARA_COUNT];
+-static bool              l_extraIconValid[EXTRA_CHARA_COUNT];
+-
+-void dGameDisplay_c::loadExtraIcons(
+-    nw4r::lyt::Pane* root
+-) {
+-    // Textures 0-7 on P_exIcon_00, 8 on P_exIcon_01 (one material, several texture maps)
+-    nw4r::lyt::Pane* panes[2] = {
+-        root->FindPaneByName("P_exIcon_00", true), root->FindPaneByName("P_exIcon_01", true)
+-    };
+-    for (int i = 0; i < EXTRA_CHARA_COUNT; i++) {
+-        nw4r::lyt::Pane* pane = panes[i / 8];
+-        l_extraIconValid[i]   = pane != nullptr && pane->GetMaterial() != nullptr &&
+-                              pane->GetMaterial()->GetTextureNum() > static_cast<u8>(i % 8);
+-        if (l_extraIconValid[i]) {
+-            l_extraIconTexMap[i] = *pane->GetMaterial()->GetTexturePtr(i % 8);
+-        }
+-    }
+-}
+-
+ void dGameDisplay_c::DecEffectTimers() {
+     for (std::size_t i = 0; i < std::size(mEffectTimer); i++) {
+         if (mEffectTimer[i] != 0) {
+@@ -407,11 +383,12 @@ void dGameDisplay_c::RestDispSetup() {
+         );
+ 
+         // NSMBWRecomp: a type carrying an extra character shows that character's icon
+-        int extra = static_cast<int>(dExtraChara::getSkin(static_cast<PLAYER_TYPE_e>(player))) - 1;
+-        if (extra >= 0 && extra < EXTRA_CHARA_COUNT && l_extraIconValid[extra]) {
+-            mpaPictures[cPlayerPictureIndex[player]]->GetMaterial()->SetTexture(
+-                0, l_extraIconTexMap[extra]
+-            );
++        if (TPLPalette* icon = dExtraChara::getIcon(
++                dExtraChara::getSkin(static_cast<PLAYER_TYPE_e>(player)), false
++            )) {
++            nw4r::lyt::TexMap texMap = mpaTexMap[charaIndex];
++            texMap.ReplaceImage(icon, 0);
++            mpaPictures[cPlayerPictureIndex[player]]->GetMaterial()->SetTexture(0, texMap);
+         }
+ 
+         nw4r::lyt::Size size = maIconSize[charaIndex];
+diff --git a/source/wiimj2d/d_player/d_layouts/d_gamedisplay.h b/source/wiimj2d/d_player/d_layouts/d_gamedisplay.h
+index f8f5d8d..d71bb9d 100644
+--- a/source/wiimj2d/d_player/d_layouts/d_gamedisplay.h
++++ b/source/wiimj2d/d_player/d_layouts/d_gamedisplay.h
+@@ -83,8 +83,6 @@ public:
+     /* +++ */ void DecEffectTimers();
+     /* 0x801586C0 */ void RestDispSetup();
+ 
+-    /* NSMBWRecomp */
+-    static void loadExtraIcons(nw4r::lyt::Pane* root);
+     /* 0x801589D0 */ void RestCoinAnimeCheck();
+     /* 0x80158A50 */ void AreaCheck();
+     /* 0x80158BD0 */ void AlphaEnterAndExit();
+diff --git a/source/wiimj2d/d_project/d_project.cpp b/source/wiimj2d/d_project/d_project.cpp
+index f25a245..a8bfc89 100644
+--- a/source/wiimj2d/d_project/d_project.cpp
++++ b/source/wiimj2d/d_project/d_project.cpp
+@@ -12,6 +12,7 @@
+ #include "d_remocon_mng.h"
+ #include "d_s_boot.h"
+ #include "d_save_manager.h"
++#include "d_extra_chara.h"
+ #include "d_system.h"
+ #include "m_dvd.h"
+ #include "m_heap.h"
+@@ -55,6 +56,7 @@ dProject_c::dProject_c() {
+     daPyMng_c::initGame();
+ 
+     SndAudioMgr::sInstance->loadKinopicoSound();
++    dExtraChara::loadIcons(); // NSMBWRecomp
+ 
+     loadVersionJson();
+     OS_REPORT("Project: %s %s\n", m_name, m_version);
+diff --git a/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp b/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
+index 490e3e7..4028987 100644
+--- a/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
++++ b/source/wiimj2d/d_static/d_player_model/d_extra_chara.cpp
+@@ -4,6 +4,8 @@
+ #include "d_extra_chara.h"
+ 
+ #include "d_a_player_manager.h"
++#include "m_dvd.h"
++#include "m_heap.h"
+ 
+ namespace dExtraChara {
+ 
+@@ -223,4 +225,45 @@ PLAYER_TYPE_e findCarrier(EXTRA_CHARA_e chara) {
+     return PT::COUNT;
+ }
+ 
++static TPLPalette* s_icons[EXTRA_CHARA_COUNT][2];
++
++void loadIcons() {
++    static constexpr const char* l_paths[EXTRA_CHARA_COUNT][2] = {
++        {"/ExChara/hud_sonic.tpl", "/ExChara/prof_sonic.tpl"},
++        {"/ExChara/hud_shadow.tpl", "/ExChara/prof_shadow.tpl"},
++        {"/ExChara/hud_rayman.tpl", "/ExChara/prof_rayman.tpl"},
++        {"/ExChara/hud_wario.tpl", "/ExChara/prof_wario.tpl"},
++        {"/ExChara/hud_waluigi.tpl", "/ExChara/prof_waluigi.tpl"},
++        {"/ExChara/hud_rosalina.tpl", "/ExChara/prof_rosalina.tpl"},
++        {"/ExChara/hud_daisy.tpl", "/ExChara/prof_daisy.tpl"},
++        {"/ExChara/hud_toadsworth.tpl", "/ExChara/prof_toadsworth.tpl"},
++        {"/ExChara/hud_toadella.tpl", "/ExChara/prof_toadella.tpl"},
++    };
++    for (int i = 0; i < EXTRA_CHARA_COUNT; i++) {
++        for (int k = 0; k < 2; k++) {
++            if (s_icons[i][k] != nullptr) {
++                continue;
++            }
++            void* data = mDvd::loadToMainRAM(
++                l_paths[i][k], nullptr, mHeap::g_archiveHeap,
++                EGG::DvdRipper::EAllocDirection::ALLOC_DIR_TOP, 0, nullptr, nullptr
++            );
++            if (data == nullptr) {
++                continue;
++            }
++            TPLPalette* pal = static_cast<TPLPalette*>(data);
++            TPLBind(pal);
++            s_icons[i][k] = pal;
++        }
++    }
++}
++
++TPLPalette* getIcon(EXTRA_CHARA_e chara, bool portrait) {
++    int index = static_cast<int>(chara) - 1;
++    if (index < 0 || index >= EXTRA_CHARA_COUNT) {
++        return nullptr;
++    }
++    return s_icons[index][portrait ? 1 : 0];
++}
++
+ } // namespace dExtraChara
+diff --git a/source/wiimj2d/d_static/d_player_model/d_extra_chara.h b/source/wiimj2d/d_static/d_player_model/d_extra_chara.h
+index 0b20b0d..b77f832 100644
+--- a/source/wiimj2d/d_static/d_player_model/d_extra_chara.h
++++ b/source/wiimj2d/d_static/d_player_model/d_extra_chara.h
+@@ -11,6 +11,7 @@
+ 
+ #include "d_mj2d_game.h"
+ #include "d_player_model_manager.h"
++#include <revolution/tpl.h>
+ 
+ enum class EXTRA_CHARA_e : u8 {
+     NONE = 0,
+@@ -105,6 +106,13 @@ SaveSlots_s& getSaveSlots(int file);
+ void saveStats(dMj2dGame_c* game, int file);
+ void loadStats(int file);
+ 
++/// Loads the extra characters' icons (/ExChara/hud_*.tpl, prof_*.tpl) at boot.
++void loadIcons();
++
++/// An extra character's HUD icon (48x48) or character select portrait (150x150), bound for
++/// nw4r::lyt::TexMap::ReplaceImage; nullptr if missing.
++TPLPalette* getIcon(EXTRA_CHARA_e chara, bool portrait);
++
+ /// The player type currently carrying an extra character, or COUNT.
+ PLAYER_TYPE_e findCarrier(EXTRA_CHARA_e chara);
+ 
+-- 
+2.50.1 (Apple Git-155)
+

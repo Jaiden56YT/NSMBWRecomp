@@ -1,0 +1,103 @@
+From 796cfd300193aff2c6bf3c8d3ff0fec58d70d753 Mon Sep 17 00:00:00 2001
+From: Jaiden Goodwin <jaiden56@Jaidens-Air.lan>
+Date: Fri, 4 Dec 2026 02:44:04 -0500
+Subject: [PATCH 18/20] World map lives counter: show the icon of the extra
+ character a type carries
+
+Each face picture's own texture is kept at layout creation; PlayerIconDisp puts it back and, for
+a type carrying an extra character, replaces the image with the character's HUD icon.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../d_static/d_lyt/d_CourseSelectGuide.cpp    | 22 +++++++++++++++++--
+ .../d_static/d_lyt/d_CourseSelectGuide.h      |  7 ++++++
+ 2 files changed, 27 insertions(+), 2 deletions(-)
+
+diff --git a/source/wiimj2d/d_static/d_lyt/d_CourseSelectGuide.cpp b/source/wiimj2d/d_static/d_lyt/d_CourseSelectGuide.cpp
+index 0c070cc..541dabc 100644
+--- a/source/wiimj2d/d_static/d_lyt/d_CourseSelectGuide.cpp
++++ b/source/wiimj2d/d_static/d_lyt/d_CourseSelectGuide.cpp
+@@ -4,6 +4,7 @@
+ #include "d_CourseSelectGuide.h"
+ 
+ #include "d_a_player_manager.h"
++#include "d_extra_chara.h"
+ #include "d_game_common.h"
+ #include <algorithm>
+ 
+@@ -60,12 +61,21 @@ bool dCourseSelectGuide_c::createLayout() {
+         }
+     );
+ 
++    for (std::size_t i = 0; i < LytPlayerCount; i++) {
++        mpExtra->mFaceTexMap[i] = *getFace(i)->GetMaterial()->GetTexturePtr(0);
++    }
++
+     PlayerIconDisp();
+     RestNumberDisp();
+ 
+     return true;
+ }
+ 
++nw4r::lyt::Picture* dCourseSelectGuide_c::getFace(std::size_t playerType) {
++    return playerType < 4 ? (&mpPMarioFace)[playerType]
++                          : (&mpExtra->mpPKinopicoFace)[playerType - 4];
++}
++
+ [[nsmbw(0x80010690)]]
+ void dCourseSelectGuide_c::PlayerIconDisp() {
+     if (mpExtra == nullptr) {
+@@ -93,8 +103,16 @@ void dCourseSelectGuide_c::PlayerIconDisp() {
+             continue;
+         }
+ 
+-        nw4r::lyt::Picture* face = playerType < 4 ? (&mpPMarioFace)[playerType]
+-                                                  : (&mpExtra->mpPKinopicoFace)[playerType - 4];
++        nw4r::lyt::Picture* face = getFace(playerType);
++
++        // NSMBWRecomp: the face of the extra character the type carries
++        nw4r::lyt::Material* material = face->GetMaterial();
++        material->SetTexture(0, mpExtra->mFaceTexMap[playerType]);
++        if (TPLPalette* icon = dExtraChara::getIcon(
++                dExtraChara::getSkin(static_cast<PLAYER_TYPE_e>(playerType)), false
++            )) {
++            material->GetTexturePtr(0)->ReplaceImage(icon, 0);
++        }
+         nw4r::lyt::Pane*    pos  = count < 4 ? mpNIconPos[count] : mpExtra->mpNExIconPos[count - 4];
+ 
+         face->SetTranslate(pos->GetTranslate());
+diff --git a/source/wiimj2d/d_static/d_lyt/d_CourseSelectGuide.h b/source/wiimj2d/d_static/d_lyt/d_CourseSelectGuide.h
+index 8a1a512..902685d 100644
+--- a/source/wiimj2d/d_static/d_lyt/d_CourseSelectGuide.h
++++ b/source/wiimj2d/d_static/d_lyt/d_CourseSelectGuide.h
+@@ -3,6 +3,7 @@
+ #include "d_lytbase.h"
+ #include "d_lyttextbox.h"
+ #include <nw4r/lyt/Picture.h>
++#include <nw4r/lyt/TexMap.h>
+ 
+ class dCourseSelectGuide_c {
+     SIZE_ASSERT(0x450 + 16);
+@@ -31,6 +32,9 @@ public:
+         nw4r::lyt::Picture* mpPPurpleKinopicoFace;
+         nw4r::lyt::Picture* mpPOKinoFace;
+         nw4r::lyt::Picture* mpPBlKinoFace;
++
++        // NSMBWRecomp: each face's own texture (a type carrying an extra character shows its icon)
++        nw4r::lyt::TexMap   mFaceTexMap[LytPlayerCount];
+     };
+ 
+ public:
+@@ -46,6 +50,9 @@ public:
+     /* 0x80010690 @unofficial */
+     void PlayerIconDisp();
+ 
++    /// The face picture of a player type.
++    nw4r::lyt::Picture* getFace(std::size_t playerType);
++
+     /* 0x80010800 */
+     void RestNumberDisp();
+ 
+-- 
+2.50.1 (Apple Git-155)
+

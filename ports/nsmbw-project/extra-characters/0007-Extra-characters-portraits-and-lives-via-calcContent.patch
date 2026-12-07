@@ -1,0 +1,158 @@
+From 236992fb8040d524484fa7b82f089cb0d145bfa3 Mon Sep 17 00:00:00 2001
+From: Jaiden Goodwin <jaiden56@Jaidens-Air.lan>
+Date: Thu, 3 Dec 2026 19:43:37 -0500
+Subject: [PATCH 07/20] Extra characters: portraits and lives via
+ calcContentsIcon on the Blue Toad panes; archive heap 30 MB
+
+The game's own carousel code only redraws for the icons it knows, so extra characters use
+the Blue Toad icon and calcContentsIcon puts their portrait and lives on those panes.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ riivolution/mkwcat-nsmbw.xml                  |  4 +--
+ .../d_layouts/d_CharacterChangeSelectBase.cpp |  7 ++++
+ .../d_layouts/d_CharacterChangeSelectBase.h   | 15 ++++----
+ .../d_CharacterChangeSelectContents.cpp       | 36 ++++++++-----------
+ .../d_CharacterChangeSelectContents.h         |  4 +++
+ 5 files changed, 36 insertions(+), 30 deletions(-)
+
+diff --git a/riivolution/mkwcat-nsmbw.xml b/riivolution/mkwcat-nsmbw.xml
+index 4fe2d2e..4a1a82e 100644
+--- a/riivolution/mkwcat-nsmbw.xml
++++ b/riivolution/mkwcat-nsmbw.xml
+@@ -164,10 +164,10 @@
+         <!-- CN -->
+         <memory offset="0x8032D348" value="800047E0" original="8015CF30"/>
+         <!--
+-            Memory patch: Archive heap 18 MB -> 26 MB (NSMBWRecomp: room for the extra
++            Memory patch: Archive heap 18 MB -> 30 MB (NSMBWRecomp: room for the extra
+             characters' models, Object/Ex*.arc). US only; dSystem heap setup, lis r3,0x120.
+         -->
+-        <memory offset="0x800E4994" value="3C6001A0" original="3C600120"/>
++        <memory offset="0x800E4994" value="3C6001E0" original="3C600120"/>
+         <!--
+             Memory patch: Enforce wait for custom module loader
+         -->
+diff --git a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.cpp b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.cpp
+index 98d9f9e..164dfd0 100644
+--- a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.cpp
++++ b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.cpp
+@@ -280,6 +280,13 @@ void dCharacterChangeSelectBase_c::calcContentsIcon(
+     } else {
+         mpCcSelContents->m0x298 = iconIndex;
+     }
++
++    // NSMBWRecomp: the extra characters' portraits and every entry's own lives
++    int           extra = getExtraFromBase(baseIndex);
++    int           rest  = extra != 0
++                              ? dExtraChara::getExtraRest(static_cast<EXTRA_CHARA_e>(extra))
++                              : daPyMng_c::mRest[getCharacterFromBase(baseIndex)];
++    mpCcSelContents->setExtraPortrait(swapIndex, extra - 1, rest);
+ }
+ 
+ [[nsmbw(0x8076FE40)]]
+diff --git a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.h b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.h
+index 916eb35..072be7d 100644
+--- a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.h
++++ b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectBase.h
+@@ -79,10 +79,11 @@ public:
+         Icon_e::ICON_MARIO,       Icon_e::ICON_LUIGI,      Icon_e::ICON_YELLOW_TOAD,
+         Icon_e::ICON_BLUE_TOAD,   Icon_e::ICON_TOADETTE,   Icon_e::ICON_PURPLE_TOADETTE,
+         Icon_e::ICON_ORANGE_TOAD, Icon_e::ICON_BLACK_TOAD,
+-        // NSMBWRecomp: extra characters
+-        static_cast<Icon_e>(17), static_cast<Icon_e>(18), static_cast<Icon_e>(19),
+-        static_cast<Icon_e>(20), static_cast<Icon_e>(21), static_cast<Icon_e>(22),
+-        static_cast<Icon_e>(23), static_cast<Icon_e>(24), static_cast<Icon_e>(25),
++        // NSMBWRecomp: extra characters show on the Blue Toad panes; calcContentsIcon puts their
++        // own portrait and lives there (dCharacterChangeSelectContents_c::setExtraPortrait)
++        Icon_e::ICON_BLUE_TOAD, Icon_e::ICON_BLUE_TOAD, Icon_e::ICON_BLUE_TOAD,
++        Icon_e::ICON_BLUE_TOAD, Icon_e::ICON_BLUE_TOAD, Icon_e::ICON_BLUE_TOAD,
++        Icon_e::ICON_BLUE_TOAD, Icon_e::ICON_BLUE_TOAD, Icon_e::ICON_BLUE_TOAD,
+     };
+ 
+     static constexpr Icon_e ICON_LOCKED_FROM_BASE[] = {
+@@ -90,9 +91,9 @@ public:
+         Icon_e::ICON_YELLOW_TOAD_LOCKED, Icon_e::ICON_BLUE_TOAD_LOCKED,
+         Icon_e::ICON_TOADETTE_LOCKED,    Icon_e::ICON_PURPLE_TOADETTE_LOCKED,
+         Icon_e::ICON_ORANGE_TOAD_LOCKED, Icon_e::ICON_BLACK_TOAD_LOCKED,
+-        static_cast<Icon_e>(26), static_cast<Icon_e>(27), static_cast<Icon_e>(28),
+-        static_cast<Icon_e>(29), static_cast<Icon_e>(30), static_cast<Icon_e>(31),
+-        static_cast<Icon_e>(32), static_cast<Icon_e>(33), static_cast<Icon_e>(34),
++        Icon_e::ICON_BLUE_TOAD_LOCKED, Icon_e::ICON_BLUE_TOAD_LOCKED, Icon_e::ICON_BLUE_TOAD_LOCKED,
++        Icon_e::ICON_BLUE_TOAD_LOCKED, Icon_e::ICON_BLUE_TOAD_LOCKED, Icon_e::ICON_BLUE_TOAD_LOCKED,
++        Icon_e::ICON_BLUE_TOAD_LOCKED, Icon_e::ICON_BLUE_TOAD_LOCKED, Icon_e::ICON_BLUE_TOAD_LOCKED,
+     };
+ 
+ public:
+diff --git a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.cpp b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.cpp
+index 0531bf6..1e68877 100644
+--- a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.cpp
++++ b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.cpp
+@@ -87,6 +87,21 @@ static nw4r::lyt::TexMap l_extraPortrait[EXTRA_CHARA_COUNT];
+ static bool              l_extraPortraitValid[EXTRA_CHARA_COUNT];
+ static nw4r::lyt::TexMap mBlueToadTexMap[2]; // the same TPL in every instance
+ 
++void dCharacterChangeSelectContents_c::setExtraPortrait(
++    int side, int extra, int rest
++) {
++    if (side < 0 || side > 1) {
++        return;
++    }
++    nw4r::lyt::Material* material = mpaPictures[4 + side]->GetMaterial();
++    if (extra >= 0 && extra < EXTRA_CHARA_COUNT && l_extraPortraitValid[extra]) {
++        material->SetTexture(0, l_extraPortrait[extra]);
++    } else {
++        material->SetTexture(0, mBlueToadTexMap[side]);
++    }
++    dGameCom::LayoutDispNumber(rest, 2, mpaTextBoxes[side], false);
++}
++
+ void dCharacterChangeSelectContents_c::loadExtraPortraits() {
+     static constexpr const char* l_names[] = {
+         "P_exProf_00", "P_exProf_01", "P_exProf_02", "P_exProf_03", "P_exProf_04",
+@@ -126,27 +141,6 @@ void dCharacterChangeSelectContents_c::dispNextConPicture(
+         mpaTextBoxes[txt]->SetVisible(false);
+     }
+ 
+-    // NSMBWRecomp: an extra character: its portrait on the Blue Toad panes and its own lives
+-    for (int s = 0; s < 2; s++) {
+-        mpaPictures[4 + s]->GetMaterial()->SetTexture(0, mBlueToadTexMap[s]);
+-    }
+-    if (int extra = dCharacterChangeSelectBase_c::getExtraFromIcon(iconNext); extra >= 0) {
+-        dGameCom::LayoutDispNumber(
+-            dExtraChara::getExtraRest(static_cast<EXTRA_CHARA_e>(extra + 1)), 2,
+-            mpaTextBoxes[side], false
+-        );
+-        if (l_extraPortraitValid[extra]) {
+-            mpaPictures[4 + side]->GetMaterial()->SetTexture(0, l_extraPortrait[extra]);
+-            mpaPictures[4 + side]->SetVisible(true);
+-        }
+-        if (dCharacterChangeSelectBase_c::isLockedIcon(iconNext)) {
+-            mpaPictures[0 + side]->SetVisible(true);
+-        }
+-        mpaTextBoxes[side]->SetVisible(true);
+-        mpaTextBoxes[2 + side]->SetVisible(true);
+-        return;
+-    }
+-
+     PLAYER_TYPE_e type = dCharacterChangeSelectBase_c::getCharacterFromIcon(iconNext);
+ 
+     dGameCom::LayoutDispNumber(daPyMng_c::mRest[type], 2, mpaTextBoxes[side], false);
+diff --git a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.h b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.h
+index b94a063..c5ef461 100644
+--- a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.h
++++ b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.h
+@@ -30,6 +30,10 @@ public:
+     /// NSMBWRecomp: extra character portraits.
+     void loadExtraPortraits();
+ 
++    /// NSMBWRecomp: what the Blue Toad panes of a side show (extra character, or -1: Blue Toad)
++    /// and the lives of the entry on that side.
++    void setExtraPortrait(int side, int extra, int rest);
++
+     /* 0x80773220 */
+     void dispNextConPicture(Icon_e iconNext, int direction);
+ 
+-- 
+2.50.1 (Apple Git-155)
+

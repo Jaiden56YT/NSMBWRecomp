@@ -1,0 +1,61 @@
+From 2c54bf7257def1c8a063c8ab34a01562d957fdb7 Mon Sep 17 00:00:00 2001
+From: Jaiden Goodwin <jaiden56@Jaidens-Air.lan>
+Date: Thu, 3 Dec 2026 20:08:36 -0500
+Subject: [PATCH 09/20] Character select: no portrait updates before the
+ contents layout is built (world map)
+
+calcContentsIcon runs before dCharacterChangeSelectContents_c::createLayout there; writing
+through the unset panes corrupted low memory.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../d_bases/d_layouts/d_CharacterChangeSelectContents.cpp | 8 +++++++-
+ .../d_bases/d_layouts/d_CharacterChangeSelectContents.h   | 3 +++
+ 2 files changed, 10 insertions(+), 1 deletion(-)
+
+diff --git a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.cpp b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.cpp
+index 1e68877..b091114 100644
+--- a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.cpp
++++ b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.cpp
+@@ -90,10 +90,15 @@ static nw4r::lyt::TexMap mBlueToadTexMap[2]; // the same TPL in every instance
+ void dCharacterChangeSelectContents_c::setExtraPortrait(
+     int side, int extra, int rest
+ ) {
+-    if (side < 0 || side > 1) {
++    // Called from calcContentsIcon, which can run before this layout is built (world map)
++    if (side < 0 || side > 1 || !mExtraPortraitsLoaded || mpaPictures[4 + side] == nullptr ||
++        mpaTextBoxes[side] == nullptr) {
+         return;
+     }
+     nw4r::lyt::Material* material = mpaPictures[4 + side]->GetMaterial();
++    if (material == nullptr) {
++        return;
++    }
+     if (extra >= 0 && extra < EXTRA_CHARA_COUNT && l_extraPortraitValid[extra]) {
+         material->SetTexture(0, l_extraPortrait[extra]);
+     } else {
+@@ -118,6 +123,7 @@ void dCharacterChangeSelectContents_c::loadExtraPortraits() {
+     for (int side = 0; side < 2; side++) {
+         mBlueToadTexMap[side] = *mpaPictures[4 + side]->GetMaterial()->GetTexturePtr(0);
+     }
++    mExtraPortraitsLoaded = true;
+ }
+ 
+ void dCharacterChangeSelectContents_c::setMarioIconVisible(
+diff --git a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.h b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.h
+index c5ef461..5e9150b 100644
+--- a/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.h
++++ b/source/wiimj2d/d_bases/d_layouts/d_CharacterChangeSelectContents.h
+@@ -77,6 +77,9 @@ public:
+ 
+     /* 0x2B8 */ nw4r::lyt::Picture* mpaMarioPictures[2];
+ 
++    /// NSMBWRecomp: loadExtraPortraits has run (fBase_c allocations are zero-filled).
++    bool mExtraPortraitsLoaded;
++
+ public:
+     // State IDs
+     // ^^^^^^
+-- 
+2.50.1 (Apple Git-155)
+
